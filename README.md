@@ -452,6 +452,7 @@ convox rack params set proxy_protocol=true -r <rack>
 - `fast_image_pull_enable` and `ebs_volume_encryption_enabled` replace every node.
 - `eks_access_entries` cannot be turned off again. `aws-auth` keeps working, so existing `kubectl` access is unchanged.
 - `network_policy_enable` blocks calls between apps on their internal addresses. Calls through public domains still work.
+- `build_imds_block_enabled` is meant to stop Dockerfile `RUN` steps from reading the node role through IMDS: a build that calls AWS (`aws s3 cp`, for example) needs credentials passed as build args.
 - `pod_security_standard: restricted` only warns (`pod_security_mode` defaults to `warn`). Set `enforce` only when every app on the rack hardens all its services like [`convox.yml`](convox.yml) and uses managed resources (`rds-*`, `elasticache-*`): containerized `mariadb`, `redis` and the like are rejected.
 
 ---
