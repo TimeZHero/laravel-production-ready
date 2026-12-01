@@ -9,6 +9,7 @@
   "keda_enable": "true",
   "imds_http_tokens": "required",
   "pod_imds_block_enabled": "true",
+  "build_imds_block_enabled": "true",
   "pod_identity_agent_enable": "true",
   "ebs_volume_encryption_enabled": "true",
   "network_policy_enable": "true",
