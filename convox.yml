@@ -51,9 +51,6 @@ x-shared:
       drop:
         - ALL
     seccompProfile: RuntimeDefault
-  deployment: &deployment
-    progressDeadline: 300
-    crashRestartLimit: 1
   volumeOptions: &volumeOptions
     - emptyDir:
         id: tmp
@@ -77,7 +74,6 @@ services:
     resources: *resources
     securityContext: *securityContext
     volumeOptions: *volumeOptions
-    deployment: *deployment
     startupProbe:
       path: /up
       interval: 5
@@ -116,7 +112,6 @@ services:
     resources: *resources
     securityContext: *securityContext
     volumeOptions: *volumeOptions
-    deployment: *deployment
     termination:
       grace: 70
     scale:
@@ -139,7 +134,6 @@ services:
     resources: *resources
     securityContext: *securityContext
     volumeOptions: *volumeOptions
-    deployment: *deployment
     termination:
       grace: 45
     scale:

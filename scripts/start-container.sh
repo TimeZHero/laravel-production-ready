@@ -33,7 +33,7 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
             # Skip the lock, so a stale one cannot block scaling
             ;;
         2)
-            # 75: another container holds the lock. Wait: a restart counts toward crashRestartLimit
+            # 75: another container holds the lock. Wait: a restart counts toward the crash restart limit
             until php artisan migrate --force --isolated=75; do
                 status=$?
                 [ "$status" -eq 75 ] || exit "$status"
