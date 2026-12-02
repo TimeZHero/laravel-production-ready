@@ -454,6 +454,7 @@ convox rack params set proxy_protocol=true -r <rack>
 - `network_policy_enable` blocks calls between apps on their internal addresses. Calls through public domains still work.
 - `app_rack_url_disable` drops `RACK_URL`, which carries the rack API password, from every app at its next deploy. An app that calls the Rack API needs its own `convox rack access` token set as `RACK_URL` first. Needs rack and CLI 3.26.1+: older racks remove the parameter with a notice.
 - `build_imds_block_enabled` is meant to stop Dockerfile `RUN` steps from reading the node role through IMDS: a build that calls AWS (`aws s3 cp`, for example) needs credentials passed as build args.
+- `deploy_progress_deadline` and `deploy_crash_restart_limit` turn on [Deploy Failure Detection](#deploy-failure-detection) for every app on the rack. An app whose containers exit while they wait (an entrypoint that exits on a busy migration lock, a boot that seeds for minutes) gets rolled back: give it its own `deployment` values in its `convox.yml`, or `crashRestartLimit: -1` to opt out. Needs rack 3.25.5+.
 - `pod_security_standard: restricted` only warns (`pod_security_mode` defaults to `warn`). Set `enforce` only when every app on the rack hardens all its services like [`convox.yml`](convox.yml) and uses managed resources (`rds-*`, `elasticache-*`): containerized `mariadb`, `redis` and the like are rejected.
 
 ---
@@ -651,7 +652,7 @@ fi
 
 `--isolated` takes a cache lock. The container that loses the lock **skips** the migration and exits with the value you pass. A bare `--isolated` exits `0`, and that container would boot against a database still mid-migration.
 
-`75` is returned only when another container holds the lock, so the entrypoint waits and tries again every 2 seconds. When the winner finishes, the next attempt takes the lock, finds nothing pending, and the container boots. Waiting matters on Convox: an exit is a container restart, and `crashRestartLimit` (see [Deploy Failure Detection](#deploy-failure-detection)) would read the restarts of every replica waiting out a long migration as a crash loop and roll the deploy back. Any other non-zero status (a failed migration, an unreachable database or cache store, which throw and exit `1`) stops the boot at once. There is no fallback to an unlocked `migrate`: retrying a failed migration without the lock is worse than a crash.
+`75` is returned only when another container holds the lock, so the entrypoint waits and tries again every 2 seconds. When the winner finishes, the next attempt takes the lock, finds nothing pending, and the container boots. Waiting matters on Convox: an exit is a container restart, and the crash restart limit (see [Deploy Failure Detection](#deploy-failure-detection)) would read the restarts of every replica waiting out a long migration as a crash loop and roll the deploy back. Any other non-zero status (a failed migration, an unreachable database or cache store, which throw and exit `1`) stops the boot at once. There is no fallback to an unlocked `migrate`: retrying a failed migration without the lock is worse than a crash.
 
 The wait has no limit of its own: the orchestrator sets it. On Convox the startup probe ends it.
 
@@ -703,31 +704,40 @@ While the flag is up, `queue:work` stops taking new jobs (a job already running 
 
 ## Deploy Failure Detection
 
-Without help, a broken release on Convox hangs for 50 minutes before the rollout times out: Kubernetes restarts the crashing containers with growing delays and nothing gives up. `convox.yml` turns on Convox's failure detection (rack 3.25.5+) for every service, from the `x-shared` `deployment` anchor:
+Without help, a broken release on Convox hangs for 50 minutes before the rollout times out: Kubernetes restarts the crashing containers with growing delays and nothing gives up. [`rack.json`](rack.json) turns on Convox's failure detection (rack 3.25.5+) for every app on the rack:
+
+```json
+"deploy_progress_deadline": "300",
+"deploy_crash_restart_limit": "1"
+```
+
+An app that needs other values sets them per service in its `convox.yml`, which wins over the rack:
 
 ```yaml
 deployment:
-  progressDeadline: 300
-  crashRestartLimit: 1
+  progressDeadline: 600
+  crashRestartLimit: -1
 ```
 
-- **`crashRestartLimit: 1`** — Convox rolls back once a container of the new release restarts a second time. Kubernetes waits 10 seconds before the first restart and 20 before the second, so a release that crashes on boot (a failed migration, a missing env var, a fatal in a service provider) is rolled back about 30 seconds plus two boots in. The count is per pod (the highest container count in it), and only pods of the current rollout count. One restart is allowed because Kubernetes always restarts, and a single boot can fail for a reason that is not the release: the database or Redis unreachable for a moment, a node going away.
-- **`progressDeadline: 300`** — Convox rolls back when no new pod has become ready for five minutes. Its clock starts at pod creation, so it also covers waiting for a node and pulling the image. It catches what neither crashes nor reaches the startup probe: a pod that is never scheduled, an image that cannot be pulled. Crashes do not wait for it: `crashRestartLimit` rolls them back in about 30 seconds.
-- **`startupProbe`** on `app` — `/up` every 5 seconds for about 125 seconds from container start. Readiness and liveness only start once it passes, so liveness no longer kills a container in the middle of a migration. This is the boot-time migration limit: a boot that hangs (a migration stuck on a table lock, an app that never answers `/up`) is killed, restarted once, killed again, and rolled back by `crashRestartLimit` after about five minutes.
+`-1` turns the restart limit off for that service; `0` (or no key) inherits the rack value.
+
+- **`deploy_crash_restart_limit: 1`** — Convox rolls back once a container of the new release restarts a second time. Kubernetes waits 10 seconds before the first restart and 20 before the second, so a release that crashes on boot (a failed migration, a missing env var, a fatal in a service provider) is rolled back about 30 seconds plus two boots in. The count is per pod (the highest container count in it), and only pods of the current rollout count. One restart is allowed because Kubernetes always restarts, and a single boot can fail for a reason that is not the release: the database or Redis unreachable for a moment, a node going away.
+- **`deploy_progress_deadline: 300`** — Convox rolls back when no new pod has become ready for five minutes. Its clock starts at pod creation, so it also covers waiting for a node and pulling the image. It catches what neither crashes nor reaches the startup probe: a pod that is never scheduled, an image that cannot be pulled. Crashes do not wait for it: the restart limit rolls them back in about 30 seconds.
+- **`startupProbe`** on `app` — `/up` every 5 seconds for about 125 seconds from container start. Readiness and liveness only start once it passes, so liveness no longer kills a container in the middle of a migration. This is the boot-time migration limit: a boot that hangs (a migration stuck on a table lock, an app that never answers `/up`) is killed, restarted once, killed again, and rolled back by the restart limit after about five minutes.
 
 `convox deploy` exits non-zero when Convox rolls back, so the pipeline fails with it; `convox deploy-debug -a <app>` shows why.
 
 What this requires of the app:
 
 - **Migrations finish in about a minute and a half.** Entrypoint, migration and the first healthy `/up` must fit in the startup probe's ~125 seconds, counted from container start. A longer migration is killed partway (and leaves a stale lock, see [Migrations](#migrations)), so run it with `convox run` before the deploy, or raise the probe's `failureThreshold` for that release.
-- **Waiting replicas do not restart.** The entrypoint waits for the migration lock instead of exiting (see [Migrations](#migrations)). An entrypoint that exits on a busy lock trips `crashRestartLimit: 1` on any migration longer than about 30 seconds.
+- **Waiting replicas do not restart.** The entrypoint waits for the migration lock instead of exiting (see [Migrations](#migrations)). An entrypoint that exits on a busy lock trips the restart limit on any migration longer than about 30 seconds.
 - **The schema stays compatible with the previous release.** A rollback after a successful migration runs the old code on the new schema. Migrations that only add are safe; the ones that are not take the maintenance window in [Migrations](#migrations).
 
 Caveats:
 
-- `progressDeadline` also counts time a pod waits for a node. A deploy that needs the cluster to add a node (the new pods start beside the old ones, `deployment.maximum: 200`) usually gets one in one to three minutes, plus the image pull. Five minutes leaves room for that; a rack that is slower to scale needs a higher value.
+- The progress deadline also counts time a pod waits for a node. A deploy that needs the cluster to add a node (the new pods start beside the old ones, `deployment.maximum: 200`) usually gets one in one to three minutes, plus the image pull. Five minutes leaves room for that; a rack that is slower to scale needs a higher value.
 - `queue:work` exits, and so restarts, on `--max-jobs` and `--max-time`. Two such recycles in one pod before the rollout ends would read as a crash; at 1,000 jobs per recycle that takes a very busy queue.
-- The rack parameters `deploy_progress_deadline` and `deploy_crash_restart_limit` set the same checks for every app on a rack. The values in `convox.yml` win.
+- On a rack without these parameters the checks are off: set the `deployment` keys above in `convox.yml` instead.
 
 ## Timeouts & Shutdown
 

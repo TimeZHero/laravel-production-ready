@@ -22,5 +22,7 @@
   "access_log_retention_in_days": "30",
   "router_log_redact_params": "signature,token,password",
   "cost_tracking_enable": "true",
-  "releases_to_retain_after_active": "10"
+  "releases_to_retain_after_active": "10",
+  "deploy_progress_deadline": "300",
+  "deploy_crash_restart_limit": "1"
 }

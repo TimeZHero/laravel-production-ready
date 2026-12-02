@@ -670,7 +670,7 @@ O_RUN="docker run --rm \
 ### V. Startup — Migration Lock Wait
 
 A container that loses the migration lock must wait in the entrypoint, not
-exit: on Convox every exit is a restart, and `crashRestartLimit: 1` rolls the
+exit: on Convox every exit is a restart, and the rack's crash restart limit (1) rolls the
 deploy back on the second one. A migration that really fails must still exit.
 
 These checks need a real database and the **unpatched** entrypoint (step 10
