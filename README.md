@@ -631,14 +631,14 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
         0)
             ;;
         2)
-            until php artisan migrate --force --isolated=75; do
+            until php artisan migrate --force --isolated=75 -v; do
                 status=$?
                 [ "$status" -eq 75 ] || exit "$status"
                 sleep 2
             done
             ;;
         *)
-            php artisan migrate --force
+            php artisan migrate --force -v
             ;;
     esac
 fi
@@ -649,6 +649,8 @@ fi
 - **Nothing pending (`0`)** — the container boots without running `migrate` and without touching the lock. This is every boot except the first ones of a release that brings migrations: autoscaling, node rotation, an evicted pod, a deploy with no new migrations.
 - **Pending (`2`)** — `migrate --isolated` runs, so concurrently booting containers don't migrate at the same time (details below).
 - **No `migrations` table (`1`)** — a plain, unlocked `migrate` bootstraps the schema (details below).
+
+Both `migrate` calls run with `-v`. From Laravel 13.46 each migration gets a `RUNNING` line as it starts and a second line with its duration and `DONE` or `FAIL` when it ends. Without it the log shows a migration only once it has finished, so a migration that hangs until the startup probe kills it leaves no trace of which one it was. `-v` also prints the exception trace of a failed migration. On older releases it only adds that trace.
 
 `--isolated` takes a cache lock. The container that loses the lock **skips** the migration and exits with the value you pass. A bare `--isolated` exits `0`, and that container would boot against a database still mid-migration.
 

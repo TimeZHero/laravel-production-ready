@@ -34,7 +34,7 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
             ;;
         2)
             # 75: another container holds the lock. Wait: a restart counts toward the crash restart limit
-            until php artisan migrate --force --isolated=75; do
+            until php artisan migrate --force --isolated=75 -v; do
                 status=$?
                 [ "$status" -eq 75 ] || exit "$status"
                 sleep 2
@@ -42,7 +42,7 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
             ;;
         *)
             # No migrations table: nothing to lock against
-            php artisan migrate --force
+            php artisan migrate --force -v
             ;;
     esac
 fi
