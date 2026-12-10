@@ -294,8 +294,8 @@ In `$TMPDIR/scripts/start-container.sh`, make these replacements so the containe
 | Original                                   | Replacement                                                       |
 | ------------------------------------------- | -------------------------------------------------------------------- |
 | `    php artisan migrate:status --pending=2 \|\| pending=$?` | `    php artisan migrate:status --pending=2 2>/dev/null \|\| pending=$?` |
-| `            until php artisan migrate --force --isolated=75; do` | `            until php artisan migrate --force --isolated=75 2>/dev/null \|\| true; do` |
-| `            php artisan migrate --force` (inside the `*)` branch) | `            php artisan migrate --force 2>/dev/null \|\| true` |
+| `            until php artisan migrate --force --isolated=75 -v; do` | `            until php artisan migrate --force --isolated=75 -v 2>/dev/null \|\| true; do` |
+| `            php artisan migrate --force -v` (inside the `*)` branch) | `            php artisan migrate --force -v 2>/dev/null \|\| true` |
 
 ### 11. Build all 8 images
 
@@ -717,8 +717,8 @@ BROKEN="-v $TMPDIR/v/broken.php:/app/database/migrations/2099_01_01_000001_broke
 SLOW2="-v $TMPDIR/v/slow.php:/app/database/migrations/2099_01_01_000002_slow.php:ro"
 ```
 
-1. Bootstrap the schema: `$V_RUN --rm lpr-test:ENGINE-production php artisan --version` (exit 0).
-2. `$V_RUN -d --name lpr-test-v-a $SLOW lpr-test:ENGINE-production`; wait until its log contains `Running migrations.` (the migration's own line has no newline until it finishes, so Docker only logs it after the lock is free).
+1. Bootstrap the schema: `$V_RUN --rm lpr-test:ENGINE-production php artisan --version` (exit 0). Keep its output for V8.
+2. `$V_RUN -d --name lpr-test-v-a $SLOW lpr-test:ENGINE-production`; wait until its log contains a `2099_01_01_000000_slow` line with `RUNNING`, up to 10s (V7: `-v` logs it before the migration runs).
 3. `$V_RUN -d --name lpr-test-v-b $SLOW lpr-test:ENGINE-production`.
 4. Run V1–V3, then `docker rm -f lpr-test-v-a lpr-test-v-b`.
 5. Run V4.
@@ -729,9 +729,11 @@ SLOW2="-v $TMPDIR/v/slow.php:/app/database/migrations/2099_01_01_000002_slow.php
 | V1 | Loser waits instead of exiting | 10s after step 3: `docker inspect -f '{{.State.Running}}' lpr-test-v-b` and `docker logs lpr-test-v-b 2>&1` | `true`; log contains `The [migrate] command is already running.` |
 | V2 | Loser boots once the lock frees | Poll `docker inspect -f '{{.State.Health.Status}}'` on both, up to 60s | Both `healthy`; `lpr-test-v-b` never exited (`RestartCount` and exit code untouched, `.State.StartedAt` unchanged) |
 | V3 | Loser did not run the migration | `docker logs lpr-test-v-b 2>&1` | Does **not** contain a `2099_01_01_000000_slow` line with `DONE` |
-| V4 | Broken migration still exits | `timeout 60 $V_RUN --rm $BROKEN lpr-test:ENGINE-production php artisan --version; echo $?` | Exit code `1` (not `124`: it did not hang); output contains `broken migration` |
+| V4 | Broken migration still exits | `timeout 60 $V_RUN --rm $BROKEN lpr-test:ENGINE-production php artisan --version; echo $?` | Exit code `1` (not `124`: it did not hang); output contains `broken migration`, a `2099_01_01_000001_broken` line with `FAIL`, and `Exception trace` |
 | V5 | Nothing pending skips the lock | `timeout 60 $V_RUN --rm lpr-test:ENGINE-production php artisan --version; echo $?` | Exit code `0`; output contains `No pending migrations` and `Laravel Framework`; does **not** contain `already running` |
 | V6 | Pending migration waits on the stale lock | `$V_RUN -d --name lpr-test-v-c $SLOW2 lpr-test:ENGINE-production`; after 15s `docker inspect -f '{{.State.Running}}' lpr-test-v-c` and its logs; then `docker rm -f lpr-test-v-c` | `true`; log contains `already running` and no `2099_01_01_000002_slow` line with `DONE` |
+| V7 | Running migration is logged before it ends | Step 2's wait | A `2099_01_01_000000_slow` line with `RUNNING` within 10s of start (the migration sleeps 20s) |
+| V8 | Bootstrap path is verbose too | Step 1's output | A `0001_01_01_000000_create_users_table` line with `RUNNING` |
 
 Clean up after the last engine: `docker rm -f lpr-test-v-db && docker network rm lpr-test-v`.
 
