@@ -902,6 +902,7 @@ and with `kubectl exec`:
 | U8 | A Timer on the `scheduler` service | Pod succeeds; it has the `emptyDir` mounts |
 | U9 | `down`/`up`, `optimize:clear && optimize`, `octane:status`/`octane:reload` | `503`/`200`, exit 0, `running` |
 | U10 | Logs of all services | No `Read-only file system` or `Permission denied` |
+| U11 | Rack 3.26.2+: `convox apps params set EnvironmentScope=service`, `convox env set COMPOSER_AUTH=… UNDECLARED=x`, deploy, then `env` via `kubectl exec` in each service | Build succeeds; no pod has `COMPOSER_AUTH` or `UNDECLARED`; declared vars and `RUN_MIGRATIONS`/`PHP_MEMORY_LIMIT` per service present |
 
 ---
 
