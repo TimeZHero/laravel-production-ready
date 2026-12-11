@@ -324,6 +324,32 @@
                   "new": true,
                   "number": 24,
                   "score": ""
+                },
+                {
+                  "id": "6c2e9eff-a6a1-4038-970a-0385aa753b18",
+                  "title": "Build-only secrets in the runtime environment",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Information disclosure",
+                  "description": "Code execution, an error report or a debug dump in any service reads secrets only the build needs (COMPOSER_AUTH) or another service's variables from the process environment.",
+                  "mitigation": "App parameter EnvironmentScope=service: pods receive only the variables convox.yml declares. COMPOSER_AUTH is set with convox env set and left undeclared, so it reaches the build ARG and no pod (verify skill U11).",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 25,
+                  "score": ""
+                },
+                {
+                  "id": "e25a5385-fc57-4719-960c-20b48a5aeb9b",
+                  "title": "Undeclared configuration silently dropped",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Tampering",
+                  "description": "With EnvironmentScope=service a variable set with convox env set but not declared in convox.yml never reaches the pods; Laravel falls back to config defaults (mail to log, no Sentry DSN, Octane workers per node CPU).",
+                  "mitigation": "README Environment Scope: every variable the app sets, overrides of image defaults included, is declared in convox.yml; declared variables without a default fail the deploy when unset.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 26,
+                  "score": ""
                 }
               ],
               "hasOpenThreats": false,

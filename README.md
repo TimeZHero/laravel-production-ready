@@ -19,6 +19,7 @@ Includes an ideal local environment by leveraging [Laravel Sail](https://github.
   - [Compose & Convox](#compose--convox)
   - [Redis](#redis)
 - [Environment Variables](#environment-variables)
+  - [Environment Scope](#environment-scope)
 - [AWS Credentials (Pod Identity)](#aws-credentials-pod-identity)
 - [Security Context](#security-context)
 - [Trusted Proxies](#trusted-proxies)
@@ -334,6 +335,21 @@ Copy [`stubs/config/deployment.php`](stubs/config/deployment.php) to `config/dep
 
 `env()` inside a config file is resolved when `config:cache` runs and then baked in, so it works in production. `env()` anywhere else returns `null` once the config is cached, which is why the release is read back through `config()`.
 
+### Environment Scope
+
+By default every service receives every variable set with `convox env set`. Limit each service to what `convox.yml` declares (rack 3.26.2+):
+
+```bash
+convox apps params set EnvironmentScope=service -a <app>
+```
+
+- A service receives only the top-level `environment:` and its own, as `KEY` or `KEY=default`. Convox's own variables (`APP`, `RELEASE`, `SERVICE`, `PORT`, …) and resource variables (`DB_URL`, `REDIS_URL`, …) are unchanged.
+- Dockerfile `ARG`s still read the whole app environment. That is why `COMPOSER_AUTH` is not declared in `convox.yml`: set it with `convox env set`, the build gets it and no running container does.
+- **Every variable the app sets must be declared**, or it disappears at the next deploy without an error and Laravel falls back to its config default (`MAIL_MAILER=log`, an empty Sentry DSN). This includes overrides of image defaults such as `OCTANE_OPTIONS` (see [Sizing](#web-app)): the image value wins silently.
+- A KEDA trigger that reads `*FromEnv` (the `mysql` variant in [Queue on SQS](#queue-on-sqs)) needs that variable declared by its service.
+- `convox env` still lists everything. `convox run` gets the service's variables plus `-e` values.
+- Setting or changing the value rolls every pod once. `EnvironmentScope=app` restores the full environment.
+
 ---
 
 ## AWS Credentials (Pod Identity)
@@ -543,7 +559,7 @@ autoscale:
 ```
 
 - Running jobs stay in `jobs` until they finish, so they keep their worker. Delayed jobs don't wake it before they are due.
-- `passwordFromEnv` reads the worker's own environment, so the password stays out of `convox.yml`. `${DB_*}` must come from `convox env set`.
+- `passwordFromEnv` reads the worker's own environment, so the password stays out of `convox.yml`. `${DB_*}` must come from `convox env set`, and with [Environment Scope](#environment-scope) the `queue` service must declare `DB_PASSWORD`.
 - Needs a database outside the cluster, such as RDS, reachable from the nodes: the rack's network policies keep KEDA away from a containerized `db`.
 
 ---
@@ -878,7 +894,7 @@ So a pod needs the PHP limit of everything running in it, plus 64 MB per PHP pro
 Memory scales with how many requests run at once, not with the limit of one:
 
 - **PHP-FPM** — worst case is `pm.max_children` × `memory_limit`, plus OPcache's shared memory (`opcache.memory_consumption`, 128 MB) and nginx. The stock `pm.max_children = 50` is a ceiling for a large server: 50 × 128 MB is far above a 1024 MB pod. Real requests rarely use their whole limit, so size from the measured average: `pm.max_children` ≈ (`scale.memory` − 128 − 64) ÷ average request memory. Too many children against 250 CPU units also queue on CPU, so autoscaling (more pods) is the better way to absorb load than more children per pod.
-- **Octane (RoadRunner, Swoole, FrankenPHP)** — each worker keeps the booted app in memory, so the pod needs workers × per-worker memory. Octane's default worker count follows the host's CPUs, not the pod's, so on a large node it starts far more workers than the pod can hold. Set the count explicitly with `--workers` through `OCTANE_OPTIONS` (see [Swoole](#swoole)).
+- **Octane (RoadRunner, Swoole, FrankenPHP)** — each worker keeps the booted app in memory, so the pod needs workers × per-worker memory. Octane's default worker count follows the host's CPUs, not the pod's, so on a large node it starts far more workers than the pod can hold. Set the count explicitly with `--workers` through `OCTANE_OPTIONS` (see [Swoole](#swoole)), declared in the `app` service's `environment:` (see [Environment Scope](#environment-scope)).
 - **FrankenPHP** — `GOMEMLIMIT` needs no setting. Caddy's `run` command, which Octane starts, sets it to 90% of the container's memory limit, so it follows `scale.memory`. A `GOMEMLIMIT` you set yourself wins. `php artisan` commands run through `frankenphp php-cli` and get no limit, which is fine: PHP's own memory is not Go heap.
 
 ### Queue Workers

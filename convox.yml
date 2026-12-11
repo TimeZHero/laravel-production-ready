@@ -34,7 +34,7 @@ environment:
   # Empty, not omitted: falls back to CACHE_STORE
   - APP_MAINTENANCE_STORE=
 
-  - COMPOSER_AUTH
+# COMPOSER_AUTH is a build arg only: set it with `convox env set`, don't declare it
 
 # Convox drops YAML merge keys (`<<:`), so services alias each key
 x-shared:
