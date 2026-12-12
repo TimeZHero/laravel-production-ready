@@ -2,6 +2,8 @@ ARG ALPINE_VERSION=3.24
 ARG PHP_VERSION=85
 ARG ENGINE=fpm
 ARG USER=nobody
+# The rr binary comes from GitHub releases, outside composer.lock and its cooldown
+ARG ROADRUNNER_VERSION=3.4.0
 
 FROM alpine:${ALPINE_VERSION} AS base
 
@@ -123,6 +125,11 @@ COPY --link confs/nginx/octane.conf /etc/nginx/conf.d/laravel.conf
 
 FROM octane AS roadrunner
 
+ARG ROADRUNNER_VERSION
+
+# Also read by the development entrypoint, which downloads the binary at start
+ENV ROADRUNNER_VERSION=${ROADRUNNER_VERSION}
+
 # Without --rr-config, Octane touches .rr.yaml on every start: fails on a read-only root
 ENV OCTANE_SERVER_OPTIONS="--rr-config=.rr.yaml"
 RUN touch .rr.yaml
@@ -158,8 +165,9 @@ COPY --link --from=build /app/vendor/autoload.php vendor/autoload.php
 RUN chown -R ${WWWUSER}:${WWWUSER} storage bootstrap/cache && \
     ln -sfn ../storage/app/public public/storage
 
+# An empty --filter means the newest release
 RUN if [ "${ENGINE}" = "roadrunner" ]; then \
-        ./vendor/bin/rr get-binary --no-interaction --no-config --quiet; \
+        ./vendor/bin/rr get-binary --no-interaction --no-config --quiet --filter="${ROADRUNNER_VERSION:?}"; \
     fi
 
 USER ${WWWUSER}

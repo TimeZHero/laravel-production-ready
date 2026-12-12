@@ -526,7 +526,7 @@
             "data": {
               "type": "tm.Process",
               "name": "Image build (CI)",
-              "description": "docker build: composer install and the npm build run in build-only stages, GIT_TAG/COMMIT_SHA build args.",
+              "description": "docker build: composer install and the npm build run in build-only stages, GIT_TAG/COMMIT_SHA build args. The roadrunner engine downloads the rr binary from GitHub releases.",
               "outOfScope": false,
               "reasonOutOfScope": "",
               "threats": [
@@ -554,6 +554,19 @@
                   "modelType": "STRIDE",
                   "new": false,
                   "number": 15,
+                  "score": ""
+                },
+                {
+                  "id": "3fdef503-6542-42f6-92ec-e717c322d530",
+                  "title": "Malicious RoadRunner binary release",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "type": "Tampering",
+                  "description": "rr get-binary downloads its binary from GitHub releases, outside composer.lock; without a pin a build takes the newest release, even one published minutes ago.",
+                  "mitigation": "ARG ROADRUNNER_VERSION pins the release for the build and the development entrypoint, bumped by hand to a release at least 1 day old; an empty value fails the build instead of downloading the newest. Residual: assets replaced on an existing release are not detected (no checksum pinning).",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 27,
                   "score": ""
                 }
               ],

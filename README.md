@@ -16,6 +16,7 @@ Includes an ideal local environment by leveraging [Laravel Sail](https://github.
   - [Local Packages](#local-packages)
   - [Composer Policies](#composer-policies)
   - [npm Cooldown](#npm-cooldown)
+  - [RoadRunner Binary](#roadrunner-binary)
   - [Tooling](#tooling)
   - [Compose & Convox](#compose--convox)
   - [Redis](#redis)
@@ -249,6 +250,10 @@ And require npm 11.10 in `package.json`:
 - **`devEngines`** — npm before 11.10 prints `Unknown project config "min-release-age"` and installs the newest release anyway. With `onFail: "error"` npm stops with `EBADDEVENGINES` instead (verified with npm 11.9.0). npm releases older than 10.9 ignore `devEngines`. The images ship npm 11, so run npm through Sail.
 - **Urgent security fixes** — bypass it for one run with `npm install package@version --min-release-age=0`.
 
+### RoadRunner Binary
+
+The `rr` binary is not a Composer package: `rr get-binary` downloads it from [GitHub releases](https://github.com/roadrunner-server/roadrunner/releases), so neither `composer.lock` nor the Composer cooldown covers it. `ARG ROADRUNNER_VERSION` at the top of `Dockerfile` pins it, for the production build and for the development entrypoint. To upgrade, bump it to a [release](https://github.com/roadrunner-server/roadrunner/releases) that has been out for at least 1 day, or pass it for one build with `--build-args "ROADRUNNER_VERSION=…"`. An existing `rr` in the project folder is kept in development: delete it to download the pinned one.
+
 ### Tooling
 
 Pest for tests, Pint for code style, Larastan for static analysis:
@@ -340,6 +345,7 @@ The production image exposes the following environment variables:
 | `GIT_TAG`    | `GIT_TAG`    | The Git tag used to build the image. Empty on a branch deploy  |
 | `BRANCH`     | `BRANCH`     | The Git branch used to build the image                         |
 | `ENGINE`     | `ENGINE`     | The engine to use:`fpm`, `swoole`, `roadrunner`, `frankenphp`  |
+| `ROADRUNNER_VERSION` | `ROADRUNNER_VERSION` | RoadRunner only: the `rr` release (see [RoadRunner Binary](#roadrunner-binary)) |
 
 Runtime settings, set per service in `convox.yml`:
 
