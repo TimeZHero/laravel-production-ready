@@ -1326,6 +1326,70 @@
               "isPublicNetwork": false,
               "isBidirectional": false
             }
+          },
+          {
+            "id": "94e1e365-d099-483a-875a-5937a7e7deb9",
+            "shape": "process",
+            "zIndex": 2,
+            "visible": true,
+            "position": {
+              "x": 40,
+              "y": 860
+            },
+            "size": {
+              "width": 140,
+              "height": 140
+            },
+            "attrs": {
+              "text": {
+                "text": "Wiki publish (GitHub Actions)"
+              },
+              "body": {
+                "stroke": "red",
+                "strokeWidth": 2.5,
+                "strokeDasharray": null
+              }
+            },
+            "data": {
+              "type": "tm.Process",
+              "name": "Wiki publish (GitHub Actions)",
+              "description": ".github/workflows/wiki.yml copies wiki/ to the repository's GitHub wiki on pushes to main, with a contents: write job token.",
+              "outOfScope": false,
+              "reasonOutOfScope": "",
+              "threats": [
+                {
+                  "id": "17731f40-d1e3-4c30-a344-a353ba79d66f",
+                  "title": "Compromised workflow step abuses the job token",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Tampering",
+                  "description": "A third-party action or script in the job uses the contents: write token to push code or rewrite the docs.",
+                  "mitigation": "One action only, actions/checkout pinned to a commit SHA with persist-credentials: false; the token is passed only to the in-repo publish script; triggered by pushes to main and manual dispatch, never by pull requests.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 28,
+                  "score": ""
+                },
+                {
+                  "id": "ddd6d0ab-60a2-41b9-8bde-640f5af5137e",
+                  "title": "Guide edited outside review",
+                  "status": "Open",
+                  "severity": "Medium",
+                  "type": "Tampering",
+                  "description": "Someone edits the published wiki directly, e.g. to swap a command or link users copy-paste, bypassing pull request review.",
+                  "mitigation": "Every sync overwrites the wiki from the reviewed wiki/ folder. Open until the repository setting that restricts wiki editing to collaborators is confirmed on.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 29,
+                  "score": ""
+                }
+              ],
+              "hasOpenThreats": true,
+              "handlesCardPayment": false,
+              "handlesGoodsOrServices": false,
+              "isWebApplication": false,
+              "privilegeLevel": "GitHub Actions job token (contents: write)"
+            }
           }
         ]
       }
