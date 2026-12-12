@@ -20,7 +20,7 @@ if [ "${APP_ENV:-production}" = "local" ]; then
     fi
 
     if [ "${OCTANE_SERVER:-}" = "roadrunner" ] && [ -f "vendor/bin/rr" ] && [ ! -f "rr" ]; then
-        ./vendor/bin/rr get-binary --no-interaction --no-config
+        ./vendor/bin/rr get-binary --no-interaction --no-config --filter="${ROADRUNNER_VERSION:?}"
         chmod +x rr
     fi
 fi
