@@ -1,0 +1,8 @@
+Open items and decisions on hold.
+
+- **PIE stays out of the Dockerfiles** (on hold). [PIE 1.5](https://thephp.foundation/blog/2026/10/07/pie-1-5-released/) (October 2026) installs several third-party extensions in one command and publishes a build-time binary image (`ghcr.io/php/pie:bin`). The old PHP 8.5 compile gap is also gone: `phpredis` 6.3, `swoole/swoole`, igbinary, and xdebug all publish PIE packages for 8.5. PIE still only installs Packagist `php-ext` packages. Bundled extensions (`ctype`, `curl`, `gd`, `intl`, `mbstring`, `pdo_mysql`, `zip`, FPM, and the rest of the Laravel set) stay on Alpine `apk` or FrankenPHP's `install-php-extensions`. Handing redis, igbinary, swoole, and xdebug to PIE beside that leaves two installers for four extensions, and on Alpine it throws away the prebuilt packages. Revisit only when one installer covers the whole set. `install-php-extensions` has not switched over ([mlocati/docker-php-extension-installer#1125](https://github.com/mlocati/docker-php-extension-installer/issues/1125) is still open).
+- Stress test to find optimal/reference values in `convox.yml` (Kubernetes) and PHP-FPM/worker pool configurations (with tests on local rack). In particular `pm.max_children = 50`: it is high on purpose, so a traffic spike makes Convox scale pods instead of cutting requests off. A lower cap would queue requests in the FPM backlog rather than reject them, while 50 children above what a 1024 MB pod can hold gets the whole pod OOM-killed before autoscaling reacts. Measure the peak memory of a typical request and check `pm.max_children` ≈ (`scale.memory` − 128 OPcache − ~64) ÷ that peak (see [Sizing → Web](Sizing.md#web-app)).
+
+---
+
+[Home](Home.md) · Project
