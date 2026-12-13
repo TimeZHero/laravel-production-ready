@@ -1,6 +1,6 @@
 ---
 name: verify-docker-images
-description: Build and validate all Docker image variants (fpm, roadrunner, swoole, frankenphp x production, development). Creates a fresh Laravel project, applies this repo's Docker configs, builds all 8 images, starts containers, and verifies a comprehensive checklist of assertions via docker exec and HTTP requests. Use when the user says "run tests", "verify images", "validate docker", "check everything works", or after making changes to Dockerfiles, confs/, or scripts/.
+description: 'Build and validate all Docker image variants (fpm, roadrunner, swoole, frankenphp x production, development). Creates a fresh Laravel project, applies this repo''s Docker configs, builds all 8 images, starts containers, and verifies a comprehensive checklist of assertions via docker exec and HTTP requests. Use when the user says "run tests", "verify images", "validate docker", "check everything works", or after making changes to Dockerfiles, confs/, or scripts/.'
 ---
 
 # Verify Docker Images
