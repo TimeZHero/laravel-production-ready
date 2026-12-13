@@ -1,11 +1,10 @@
-ARG ALPINE_VERSION=3.24
 ARG PHP_VERSION=85
 ARG ENGINE=fpm
 ARG USER=nobody
 # The rr binary comes from GitHub releases, outside composer.lock and its cooldown
 ARG ROADRUNNER_VERSION=3.4.0
 
-FROM alpine:${ALPINE_VERSION} AS base
+FROM alpine:3.24 AS base
 
 ARG PHP_VERSION
 ARG USER
