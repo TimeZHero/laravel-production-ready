@@ -526,7 +526,7 @@
             "data": {
               "type": "tm.Process",
               "name": "Image build (CI)",
-              "description": "docker build: composer install and the npm build run in build-only stages, GIT_TAG/COMMIT_SHA build args. The roadrunner engine downloads the rr binary from GitHub releases.",
+              "description": "docker build: composer install and the npm build run in build-only stages, GIT_TAG/COMMIT_SHA build args. The roadrunner engine copies the rr binary from the official ghcr.io/roadrunner-server/roadrunner image.",
               "outOfScope": false,
               "reasonOutOfScope": "",
               "threats": [
@@ -562,8 +562,8 @@
                   "status": "Mitigated",
                   "severity": "High",
                   "type": "Tampering",
-                  "description": "rr get-binary downloads its binary from GitHub releases, outside composer.lock; without a pin a build takes the newest release, even one published minutes ago.",
-                  "mitigation": "ARG ROADRUNNER_VERSION pins the release for the build and the development entrypoint, bumped by hand to a release at least 1 day old; an empty value fails the build instead of downloading the newest. Residual: assets replaced on an existing release are not detected (no checksum pinning).",
+                  "description": "The rr binary comes from the official RoadRunner image, outside composer.lock; a compromised or freshly published tag would ship in the next build.",
+                  "mitigation": "The image tag is pinned in a FROM line, used by production and development alike; dependency scanners bump it with a 1-day release-age cooldown (Renovate minimumReleaseAge, Dependabot cooldown). Residual: a tag re-pushed to another digest is not detected (no digest pinning).",
                   "modelType": "STRIDE",
                   "new": false,
                   "number": 27,

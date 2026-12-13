@@ -18,11 +18,6 @@ if [ "${APP_ENV:-production}" = "local" ]; then
     if [ ! -d "node_modules" ]; then
         npm install
     fi
-
-    if [ "${OCTANE_SERVER:-}" = "roadrunner" ] && [ -f "vendor/bin/rr" ] && [ ! -f "rr" ]; then
-        ./vendor/bin/rr get-binary --no-interaction --no-config --filter="${ROADRUNNER_VERSION:?}"
-        chmod +x rr
-    fi
 fi
 
 if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
