@@ -59,7 +59,7 @@ And require npm 11.10 in `package.json`:
 
 ## RoadRunner Binary
 
-The `rr` binary is not a Composer package: `rr get-binary` downloads it from [GitHub releases](https://github.com/roadrunner-server/roadrunner/releases), so neither `composer.lock` nor the Composer cooldown covers it. `ARG ROADRUNNER_VERSION` at the top of `Dockerfile` pins it, for the production build and for the development entrypoint. To upgrade, bump it to a [release](https://github.com/roadrunner-server/roadrunner/releases) that has been out for at least 1 day, or pass it for one build with `--build-args "ROADRUNNER_VERSION=…"`. An existing `rr` in the project folder is kept in development: delete it to download the pinned one.
+The `rr` binary is not a Composer package, so neither `composer.lock` nor the Composer cooldown covers it. The `roadrunner` image copies it from the official image, named in `Dockerfile` as `FROM ghcr.io/roadrunner-server/roadrunner:<tag> AS rr`. Renovate and Dependabot read that line and open the bump; give them the same 1-day cooldown: Renovate `"minimumReleaseAge": "1 day"`, Dependabot `cooldown: default-days: 1` on the `docker` ecosystem. If a project still has an `rr` file in its root, from the older download setup, delete it: Octane runs that file before the image's binary.
 
 ---
 

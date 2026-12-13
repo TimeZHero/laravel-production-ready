@@ -8,7 +8,6 @@ The production image exposes the following environment variables:
 | `GIT_TAG`    | `GIT_TAG`    | The Git tag used to build the image. Empty on a branch deploy  |
 | `BRANCH`     | `BRANCH`     | The Git branch used to build the image                         |
 | `ENGINE`     | `ENGINE`     | The engine to use:`fpm`, `swoole`, `roadrunner`, `frankenphp`  |
-| `ROADRUNNER_VERSION` | `ROADRUNNER_VERSION` | RoadRunner only: the `rr` release (see [RoadRunner Binary](Dependency-Cooldowns.md#roadrunner-binary)) |
 
 Runtime settings, set per service in `convox.yml`:
 

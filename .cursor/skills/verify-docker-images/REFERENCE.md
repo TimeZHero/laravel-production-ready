@@ -638,21 +638,22 @@ the tools that made them.
 
 ---
 
-### W. RoadRunner Binary — Pinned Version
+### W. RoadRunner Binary — Pinned Image
 
-The `rr` binary comes from GitHub releases, outside `composer.lock`, so the
-`ROADRUNNER_VERSION` build arg pins it. `PINNED` is its default in `Dockerfile`:
+The `rr` binary comes from the official RoadRunner image, named with its tag in a
+`FROM` line so dependency scanners can bump it. `PINNED` is that tag:
 
 ```bash
-PINNED=$(sed -n 's/^ARG ROADRUNNER_VERSION=//p' "$TMPDIR/Dockerfile")
+PINNED=$(sed -n 's|^FROM ghcr.io/roadrunner-server/roadrunner:\([^ ]*\) AS rr$|\1|p' "$TMPDIR/Dockerfile")
 ```
 
 | # | Check | Applies to | Command | Expected |
 |---|-------|-----------|---------|----------|
-| W1 | Production binary is the pinned one | roadrunner-production | `docker exec CONTAINER ./rr --version` | Contains `version $PINNED ` |
-| W2 | Development binary is the pinned one | roadrunner-development | `docker exec CONTAINER ./rr --version` | Contains `version $PINNED ` (downloaded by the entrypoint into the bind mount) |
-| W3 | Build arg overrides the pin | roadrunner-production | `docker build --target production --build-arg ENGINE=roadrunner --build-arg ROADRUNNER_VERSION=3.3.0 -t lpr-test:roadrunner-pinned "$TMPDIR" && docker run --rm --entrypoint ./rr lpr-test:roadrunner-pinned --version; docker rmi lpr-test:roadrunner-pinned` | Contains `version 3.3.0 ` |
-| W4 | Empty version fails the build | roadrunner-production | `docker build --target production --build-arg ENGINE=roadrunner --build-arg ROADRUNNER_VERSION= -t lpr-test:roadrunner-broken "$TMPDIR"` | Non-zero exit, log names `ROADRUNNER_VERSION`, no image (an empty `--filter` downloads the newest release) |
+| W1 | Production binary is the pinned one | roadrunner-production | `docker exec CONTAINER rr --version` | Contains `version $PINNED ` |
+| W2 | Development binary is the pinned one | roadrunner-development | `docker exec CONTAINER rr --version` | Contains `version $PINNED ` |
+| W3 | Nothing downloaded into the app | roadrunner-production, roadrunner-development | `docker exec CONTAINER test -e /app/rr` | Non-zero exit code (a `./rr` would shadow the image's binary: Octane checks `base_path('rr')` first) |
+| W4 | Other engines carry no `rr` | fpm-production, swoole-production | `docker exec CONTAINER sh -c 'command -v rr'` | Non-zero exit code |
+| W5 | No version behind an `ARG` | — | `grep -hE '^ARG [A-Z_]+_VERSION=' "$TMPDIR"/Dockerfile*` | Only `ARG PHP_VERSION=85` (it names Alpine packages, which no scanner bumps) |
 
 ---
 

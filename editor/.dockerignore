@@ -60,7 +60,7 @@ Thumbs.db
 # Dev-only
 sail
 openapi.yaml
-# RoadRunner binary downloaded in development; production downloads its own
+# A downloaded RoadRunner binary: Octane would run it instead of the image's
 rr
 
 # Misc
