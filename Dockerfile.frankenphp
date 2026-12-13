@@ -1,8 +1,7 @@
-ARG FRANKENPHP_VERSION=1-php8.5
 ARG ENGINE=frankenphp
 ARG USER=nobody
 
-FROM dunglas/frankenphp:${FRANKENPHP_VERSION} AS base
+FROM dunglas/frankenphp:1-php8.5 AS base
 
 ARG USER
 ARG WWWUSER=65534
