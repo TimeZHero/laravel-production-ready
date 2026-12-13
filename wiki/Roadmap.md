@@ -5,4 +5,4 @@ Open items and decisions on hold.
 
 ---
 
-[Home](Home.md) · Project
+[Home](Home.md)

@@ -1,8 +1,6 @@
 **[Home](Home.md)**
 
-**Start here**
-
-- [Getting Started](Getting-Started.md)
+**[Usage](Usage.md)**
 
 **Laravel best practices**
 
@@ -39,6 +37,4 @@
 - [Queue on SQS](Queue-on-SQS.md)
 - [Deploy Failure Detection](Deploy-Failure-Detection.md)
 
-**Project**
-
-- [Roadmap](Roadmap.md)
+**[Roadmap](Roadmap.md)**
