@@ -239,21 +239,7 @@ CACHE_STORE=array
 QUEUE_CONNECTION=sync
 ```
 
-### 8. Create the packages directory
-
-Add one local path package, so the `dependencies` stage must find it under `packages/` (S8):
-
-```bash
-mkdir -p "$TMPDIR/packages/lpr-check/src"
-cat > "$TMPDIR/packages/lpr-check/composer.json" <<'JSON'
-{"name": "lpr/check", "autoload": {"psr-4": {"Lpr\\Check\\": "src/"}}}
-JSON
-echo '<?php namespace Lpr\Check; class Probe {}' > "$TMPDIR/packages/lpr-check/src/Probe.php"
-docker run --rm -v "$TMPDIR:/app" -w /app composer:latest \
-    sh -c "composer config repositories.lpr-check path packages/lpr-check && composer require --ignore-platform-reqs lpr/check:@dev --no-interaction"
-```
-
-### 9. Install npm dependencies
+### 8. Install npm dependencies
 
 Install them **inside a Linux container**, not on the host — otherwise
 `node_modules` (bind-mounted into the dev containers) contains macOS native
@@ -287,7 +273,7 @@ docker run --rm -v "$TMPDIR:/app" -w /app node:24-alpine \
     npm pkg set scripts.build="vite build && mkdir -p bootstrap/ssr && echo built > bootstrap/ssr/marker.txt"
 ```
 
-### 10. Patch start-container.sh
+### 9. Patch start-container.sh
 
 In `$TMPDIR/scripts/start-container.sh`, make these replacements so the container doesn't fail on a missing DB (these tests run with `DB_CONNECTION=null`, so `migrate:status` fails and the unlocked branch hits an unreachable connection; the locked loop is patched too, in case a branch changes):
 
@@ -297,7 +283,7 @@ In `$TMPDIR/scripts/start-container.sh`, make these replacements so the containe
 | `            until php artisan migrate --force --isolated=75 -v; do` | `            until php artisan migrate --force --isolated=75 -v 2>/dev/null \|\| true; do` |
 | `            php artisan migrate --force -v` (inside the `*)` branch) | `            php artisan migrate --force -v 2>/dev/null \|\| true` |
 
-### 11. Build all 8 images
+### 10. Build all 8 images
 
 Build nginx-based images (fpm, roadrunner, swoole) from `Dockerfile`:
 
@@ -326,7 +312,7 @@ done
 
 If any build fails, record it and continue building the rest.
 
-### 12. Start all containers
+### 11. Start all containers
 
 **Runtime environment variables** (used for every container):
 
@@ -381,7 +367,7 @@ docker run -d --name "lpr-test-ENGINE-development" \
 
 Note the differences for development: `APP_ENV=local`, `HOME=/tmp`, and the bind-mount volume.
 
-### 13. Wait for containers to become healthy
+### 12. Wait for containers to become healthy
 
 Poll each container until the health check passes (the Dockerfiles define a `HEALTHCHECK`):
 
@@ -401,7 +387,7 @@ recorded pid usually exists in the other container's namespace too). Fix:
 delete `storage/framework/octane-server-state.json` and restart the affected
 container. Not a repo bug — real projects run a single dev container.
 
-### 14. Get the mapped host port
+### 13. Get the mapped host port
 
 Each container maps port 8080 to a random host port:
 
@@ -523,7 +509,7 @@ For **frankenphp-development** (1 container):
 |---|-------|-----------|---------|----------|
 | H1 | OCTANE_HTTPS=true | roadrunner-production, swoole-production, frankenphp-production (3 containers) | `docker exec CONTAINER env \| grep OCTANE_HTTPS` | `OCTANE_HTTPS=true` |
 | H2 | RoadRunner config flag set by its stage only | roadrunner-production, swoole-production | `docker exec CONTAINER sh -c 'ps -o args \| grep [o]ctane:start'` | roadrunner: contains `--rr-config=.rr.yaml`; swoole: does not |
-| H3 | `OCTANE_OPTIONS` reaches Octane | roadrunner-production, swoole-production, frankenphp-production | `docker exec CONTAINER sh -c 'for f in /proc/[0-9]*/cmdline; do tr "\0" " " < "$f"; echo; done' \| grep octane:start` | Contains `--workers=2` (set in step 12) |
+| H3 | `OCTANE_OPTIONS` reaches Octane | roadrunner-production, swoole-production, frankenphp-production | `docker exec CONTAINER sh -c 'for f in /proc/[0-9]*/cmdline; do tr "\0" " " < "$f"; echo; done' \| grep octane:start` | Contains `--workers=2` (set in step 11) |
 
 ---
 
@@ -632,9 +618,8 @@ the tools that made them.
 | S3 | Built assets shipped | all 4 production containers | `docker exec CONTAINER sh -c 'test -f public/build/manifest.json && echo ok'` | `ok` |
 | S4 | Optimized autoloader shipped | all 4 production containers | `docker exec CONTAINER grep -c "setClassMapAuthoritative(true)" vendor/composer/autoload_real.php` | `1` or more |
 | S5 | Package manifest shipped | all 4 production containers | `docker exec CONTAINER test -f bootstrap/cache/packages.php` | Exit code 0 |
-| S6 | Output outside `public/build` shipped | all 4 production containers | `docker exec CONTAINER cat bootstrap/ssr/marker.txt` | `built` (written by the step 9 build script, like an SSR bundle) |
+| S6 | Output outside `public/build` shipped | all 4 production containers | `docker exec CONTAINER cat bootstrap/ssr/marker.txt` | `built` (written by the step 8 build script, like an SSR bundle) |
 | S7 | No `node_modules` | all 4 production containers | `docker exec CONTAINER test -e node_modules` | Non-zero exit code |
-| S8 | Local path package installed | all 4 production containers | `docker exec CONTAINER php -r 'require "vendor/autoload.php"; echo class_exists("Lpr\\Check\\Probe") ? "ok" : "missing";'` | `ok` (the build fails earlier if `packages/` is not copied as a folder) |
 
 ---
 
@@ -662,7 +647,7 @@ PINNED=$(sed -n 's|^FROM ghcr.io/roadrunner-server/roadrunner:\([^ ]*\) AS rr$|\
 Migrations are controlled by the explicit `RUN_MIGRATIONS` environment variable,
 which defaults to `true`.
 
-The built images carry the step 10 entrypoint, which discards migration output
+The built images carry the step 9 entrypoint, which discards migration output
 and failures, so these checks mount the repo's own script over it. With
 `DB_CONNECTION=null`, an attempted migration fails, and that failure must stop
 the boot before the command runs. Run them for each of the 4 production images,
@@ -692,7 +677,7 @@ A container that loses the migration lock must wait in the entrypoint, not
 exit: on Convox every exit is a restart, and the rack's crash restart limit (1) rolls the
 deploy back on the second one. A migration that really fails must still exit.
 
-These checks need a real database and the **unpatched** entrypoint (step 10
+These checks need a real database and the **unpatched** entrypoint (step 9
 makes migration failures harmless), so they mount the repo's own script over
 the image's. Run them for each of the 4 production images.
 
@@ -763,7 +748,7 @@ Clean up after the last engine: `docker rm -f lpr-test-v-db && docker network rm
 The app prints `php artisan about` at boot. The scheduler's `convox.yml`
 command prints `php artisan schedule:list` first, then `exec`s
 `schedule:work`. Run it from the production image with the runtime env vars
-from step 12, but `APP_ENV=production`, exactly as Convox passes it (split into
+from step 11, but `APP_ENV=production`, exactly as Convox passes it (split into
 arguments, no shell). `APP_ENV=testing` makes Laravel's `runningUnitTests()`
 true, which turns off every `trap()` signal handler: the scheduler then ignores
 SIGTERM and R4 fails for a reason production never has.
@@ -841,11 +826,11 @@ docker run -d --name lpr-test-ENGINE-hardened -p 8080 $HARDEN [$HARDEN_FRANKENPH
 
 Remove `lpr-test-db` and `lpr-test-net` in the cleanup step.
 
-Wait for `healthy` as in step 13. `URL` is the mapped port; `C` the container.
+Wait for `healthy` as in step 12. `URL` is the mapped port; `C` the container.
 
 | # | Check | Command | Expected |
 |---|-------|---------|----------|
-| T1 | Boots healthy | step 13 poll | `healthy` |
+| T1 | Boots healthy | step 12 poll | `healthy` |
 | T2 | No write errors at boot | `docker logs C 2>&1 \| grep -Ei 'read-only file system\|permission denied'` | No output |
 | T3 | Config cached at boot | `docker logs C 2>&1 \| grep -E 'Config +\.+ +CACHED'` | One line |
 | T4 | Blade view and component compile | `curl -s URL/check/view` | Contains `view-ok` |

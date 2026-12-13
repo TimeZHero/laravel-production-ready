@@ -76,7 +76,6 @@ RUN apk add --no-cache git
 COPY --link --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 COPY --link composer.* .
-COPY --link packages/ packages/
 
 RUN --mount=type=cache,target=/tmp/composer-cache \
     COMPOSER_CACHE_DIR=/tmp/composer-cache \
