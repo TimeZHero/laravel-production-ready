@@ -16,7 +16,7 @@ The guide lives in the **[wiki](https://github.com/TimeZHero/laravel-production-
 - [Laravel best practices](wiki/Application-Safeguards.md): safeguards, dependency cooldowns, startup and migrations, scheduler, timeouts, sizing, hardening. They apply on any platform
 - [Local development](wiki/Local-Development.md): Sail, `php artisan dev`, `https://<project>.localhost` domains, tooling, test defaults
 - [Engines](wiki/Engines.md): PHP-FPM, RoadRunner, Swoole or FrankenPHP
-- [Deploying on Convox](wiki/Deploying-on-Convox.md): rack and app settings, SQS queue, deploy failure detection
+- [Deploying on Convox](wiki/Deploying-on-Convox.md): rack and app settings, [credentials without stored keys](wiki/AWS-Pod-Identity.md) (Pod Identity on AWS, OIDC tokens elsewhere), SQS queue, deploy failure detection, dev environments that sleep when idle
 
 | Engine     | Dockerfile              | Proxy |
 | ---------- | ----------------------- | ----- |

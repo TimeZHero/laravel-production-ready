@@ -43,6 +43,7 @@ Copy what you need into your project: most pages explain *why* a setting is the 
 4. [AWS Pod Identity](AWS-Pod-Identity.md)
 5. [Queue on SQS](Queue-on-SQS.md)
 6. [Deploy Failure Detection](Deploy-Failure-Detection.md)
+7. [Development Environments](Development-Environments.md)
 
 ---
 
