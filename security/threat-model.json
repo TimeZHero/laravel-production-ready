@@ -10,7 +10,7 @@
     "contributors": [],
     "reviewer": "",
     "diagramTop": 1,
-    "threatTop": 38,
+    "threatTop": 40,
     "diagrams": [
       {
         "id": 0,
@@ -415,6 +415,19 @@
                   "new": false,
                   "number": 36,
                   "score": ""
+                },
+                {
+                  "id": "e6b9ae0d-2bb5-44e5-a443-aaa5a06a7e9b",
+                  "title": "Node credentials read from instance metadata",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "type": "Information disclosure",
+                  "description": "A compromised container asks the EC2 metadata service for the AWS credentials of its node.",
+                  "mitigation": "rack.json: imds_http_tokens=required and imds_http_hop_limit=1, plus pod_imds_block_enabled. Not yet verified on a rack.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 39,
+                  "score": ""
                 }
               ],
               "hasOpenThreats": false,
@@ -645,6 +658,19 @@
                   "modelType": "STRIDE",
                   "new": false,
                   "number": 37,
+                  "score": ""
+                },
+                {
+                  "id": "990ff522-5d22-4cfb-8cdc-65f7520a813d",
+                  "title": "Build step reads node credentials or other apps' images",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "type": "Information disclosure",
+                  "description": "A malicious package runs in a RUN step and reads the node credentials, or pulls the image of another app from the rack registry.",
+                  "mitigation": "rack.json: imds_http_hop_limit=1, build_imds_block_enabled and build_registry_scope=app. Not yet verified on a rack.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 40,
                   "score": ""
                 }
               ],
