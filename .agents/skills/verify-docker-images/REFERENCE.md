@@ -620,6 +620,7 @@ the tools that made them.
 | S5 | Package manifest shipped | all 4 production containers | `docker exec CONTAINER test -f bootstrap/cache/packages.php` | Exit code 0 |
 | S6 | Output outside `public/build` shipped | all 4 production containers | `docker exec CONTAINER cat bootstrap/ssr/marker.txt` | `built` (written by the step 8 build script, like an SSR bundle) |
 | S7 | No `node_modules` | all 4 production containers | `docker exec CONTAINER test -e node_modules` | Non-zero exit code |
+| S8 | Multi-command `RUN` steps stop at the first error | this repo's Dockerfiles | `awk '/^RUN/{step=$0; while (step ~ /\\$/ && (getline line) > 0) step=step "\n" line; if (step ~ /;\|&&/ && step !~ /set -eux;/) print FILENAME ": " step}' Dockerfile Dockerfile.frankenphp` | Empty output |
 
 ---
 

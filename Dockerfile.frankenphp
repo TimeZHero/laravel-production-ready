@@ -39,9 +39,11 @@ RUN install-php-extensions \
     pdo_mysql
 
 # File capabilities on frankenphp break exec once all capabilities are dropped
-RUN getent passwd ${USER} || { getent group ${USER} || groupadd ${USER}; useradd -u ${WWWUSER} -g ${USER} -m ${USER}; }; \
+RUN set -eux; \
+    getent passwd ${USER} || { getent group ${USER} || groupadd ${USER}; useradd -u ${WWWUSER} -g ${USER} -m ${USER}; }; \
     setcap -r /usr/local/bin/frankenphp; \
-    mkdir -p /home/${USER} && chown ${WWWUSER}:${WWWUSER} /home/${USER}; \
+    mkdir -p /home/${USER}; \
+    chown ${WWWUSER}:${WWWUSER} /home/${USER}; \
     chown -R ${WWWUSER}:${WWWUSER} /config /data
 
 ENV HOME=/home/${USER}
@@ -63,9 +65,11 @@ FROM base AS dependencies
 
 ARG COMPOSER_AUTH
 
-RUN apt-get update && apt-get install -y --no-install-recommends git \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends git; \
+    apt-get clean; \
+    rm -rf /var/lib/apt/lists/*
 COPY --link --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 COPY --link composer.* .
@@ -82,9 +86,10 @@ COPY --link . .
 
 # Octane copies the worker into public/ at start unless it is already there
 RUN --mount=type=cache,target=/tmp/npm-cache \
-    npm ci --cache /tmp/npm-cache && \
-    npm run build && \
-    composer dump-autoload --optimize --classmap-authoritative && \
+    set -eux; \
+    npm ci --cache /tmp/npm-cache; \
+    npm run build; \
+    composer dump-autoload --optimize --classmap-authoritative; \
     { [ -f public/frankenphp-worker.php ] || cp vendor/laravel/octane/src/Commands/stubs/frankenphp-worker.php public/; }
 
 FROM base AS frankenphp
@@ -112,7 +117,8 @@ COPY --link --from=build /app/vendor/composer vendor/composer
 COPY --link --from=build /app/vendor/autoload.php vendor/autoload.php
 
 # Code stays root-owned. The root filesystem is read-only at runtime, so link storage here
-RUN chown -R ${WWWUSER}:${WWWUSER} storage bootstrap/cache && \
+RUN set -eux; \
+    chown -R ${WWWUSER}:${WWWUSER} storage bootstrap/cache; \
     ln -sfn ../storage/app/public public/storage
 
 USER ${WWWUSER}
@@ -127,10 +133,12 @@ ENV OCTANE_HTTPS=false
 ENV COMPOSER_ALLOW_XDEBUG=1
 
 # install-php-extensions needs the real php: the wrapper is copied in afterwards
-RUN apt-get update && apt-get install -y --no-install-recommends bash git \
-    && install-php-extensions xdebug \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends bash git; \
+    install-php-extensions xdebug; \
+    apt-get clean; \
+    rm -rf /var/lib/apt/lists/*
 
 # Debian's Node is below the @laravel/multiplex floor
 COPY --from=node:24-trixie-slim /usr/local/ /usr/local/

@@ -45,11 +45,13 @@ RUN apk add --no-cache \
     php${PHP_VERSION}-pecl-igbinary \
     php${PHP_VERSION}-pdo_mysql
 
-RUN ln -sf /usr/bin/php${PHP_VERSION} /usr/bin/php; \
+RUN set -eux; \
+    ln -sf /usr/bin/php${PHP_VERSION} /usr/bin/php; \
     ln -sf /usr/bin/php${PHP_VERSION} /usr/local/bin/php; \
-    getent group ${USER} || addgroup ${USER}; \
-    getent passwd ${USER} || adduser -u ${WWWUSER} -G ${USER} -D -h /home/${USER} ${USER}; \
-    mkdir -p /home/${USER} && chown ${WWWUSER}:${WWWUSER} /home/${USER}; \
+    { getent group ${USER} || addgroup ${USER}; }; \
+    { getent passwd ${USER} || adduser -u ${WWWUSER} -G ${USER} -D -h /home/${USER} ${USER}; }; \
+    mkdir -p /home/${USER}; \
+    chown ${WWWUSER}:${WWWUSER} /home/${USER}; \
     chown -R ${WWWUSER}:${WWWUSER} /run /var/lib/nginx /var/log/nginx
 
 ENV HOME=/home/${USER}
@@ -88,15 +90,17 @@ RUN apk add --no-cache npm
 COPY --link . .
 
 RUN --mount=type=cache,target=/tmp/npm-cache \
-    npm ci --cache /tmp/npm-cache && \
-    npm run build && \
+    set -eux; \
+    npm ci --cache /tmp/npm-cache; \
+    npm run build; \
     composer dump-autoload --optimize --classmap-authoritative
 
 FROM base AS fpm
 
 ARG PHP_VERSION
 
-RUN apk add --no-cache php${PHP_VERSION}-fpm; \
+RUN set -eux; \
+    apk add --no-cache php${PHP_VERSION}-fpm; \
     ln -sf /usr/sbin/php-fpm${PHP_VERSION} /usr/local/bin/php-fpm
 
 COPY --link confs/php-fpm.conf /etc/php${PHP_VERSION}/php-fpm.d/www.conf
@@ -156,7 +160,8 @@ COPY --link --from=build /app/vendor/composer vendor/composer
 COPY --link --from=build /app/vendor/autoload.php vendor/autoload.php
 
 # Code stays root-owned. The root filesystem is read-only at runtime, so link storage here
-RUN chown -R ${WWWUSER}:${WWWUSER} storage bootstrap/cache && \
+RUN set -eux; \
+    chown -R ${WWWUSER}:${WWWUSER} storage bootstrap/cache; \
     ln -sfn ../storage/app/public public/storage
 
 USER ${WWWUSER}
