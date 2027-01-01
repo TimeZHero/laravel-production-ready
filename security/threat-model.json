@@ -10,7 +10,7 @@
     "contributors": [],
     "reviewer": "",
     "diagramTop": 1,
-    "threatTop": 21,
+    "threatTop": 38,
     "diagrams": [
       {
         "id": 0,
@@ -567,6 +567,19 @@
                   "modelType": "STRIDE",
                   "new": false,
                   "number": 27,
+                  "score": ""
+                },
+                {
+                  "id": "075a14a6-8af0-4af2-a6ff-e582df7ea85c",
+                  "title": "Local files baked into an image built on a laptop",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Information disclosure",
+                  "description": "Uploads in storage/app, test data, the threat model and deploy files were copied into the production image.",
+                  "mitigation": ".dockerignore excludes them. Checked by C8 of the verify skill.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 37,
                   "score": ""
                 }
               ],

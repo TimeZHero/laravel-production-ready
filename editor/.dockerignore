@@ -45,13 +45,24 @@ phpunit.xml
 public/build
 public/hot
 public/storage
+storage/app/*
 storage/logs/*
+storage/pail
 storage/framework/cache/*
 storage/framework/sessions/*
+storage/framework/testing/*
 storage/framework/views/*
 
-# Docker
+# Docker and deploy
+Dockerfile*
+.dockerignore
+compose*.yaml
 docker-compose*.yml
+convox.yml
+rack.json
+
+# Threat model
+security
 
 # OS
 .DS_Store

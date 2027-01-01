@@ -444,6 +444,7 @@ These checks verify sensitive files are not accessible.
 |---|-------|-----------|---------|----------|
 | C1 | .env blocked | nginx-based only (6 containers) | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/.env` | `403` |
 | C2 | .git blocked | nginx-based only (6 containers) | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/.git/config` | `403` |
+| C8 | Local files stay out of the image | all 4 production images | `docker run --rm --entrypoint sh IMAGE -c 'ls -d security convox.yml compose.yaml Dockerfile storage/app/*.local storage/framework/testing/* 2>/dev/null'` | Empty output |
 | C3 | Direct PHP access denied | fpm containers only (2 containers) | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/some-random-file.php` | `404` |
 
 ---
