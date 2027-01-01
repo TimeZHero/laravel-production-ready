@@ -1,38 +1,35 @@
-Choose between PHP-FPM, RoadRunner, Swoole and FrankenPHP, and configure Compose for it.
+## Which One
 
-The two Docker Compose settings you want to configure are:
+| Where | Engine | Why |
+| --- | --- | --- |
+| Development | `fpm` | Octane takes a moment to reload after every save, even with `--watch` |
+| Production | `roadrunner` | The most stable Octane engine in our experience |
 
-| Setting             | Possible Values                             |
-| ------------------- | ------------------------------------------- |
-| `build.target`      | `development`, `production`                 |
-| `build.args.ENGINE` | `fpm`, `swoole`, `roadrunner`, `frankenphp` |
+`swoole` and `frankenphp` also work. Read [FrankenPHP](FrankenPHP.md) before choosing it. OpenSwoole is not supported.
 
-> **Important:** If you use an Octane engine (roadrunner, swoole, frankenphp), make sure you follow the [Octane installation instructions](https://laravel.com/framework/docs/master/octane#installation). In particular, verify that `config/octane.php` sets `'server'` to your chosen engine:
->
-> ```php
-> 'server' => env('OCTANE_SERVER', 'roadrunner'), // change default to match your engine
-> ```
->
-> If this value doesn't match the engine used by the Docker image, running `php artisan` commands inside the container can trigger unexpected behavior (e.g. downloading the wrong binary or port conflicts).
+## Setup
 
-> **Which engine should I use?**
->
-> - **Development** — I recommend `fpm` unless you specifically want to mirror your production Octane setup or need Octane features locally. Even with the `--watch` flag, Octane has a noticeable reload delay every time you save a file.
-> - **Production** — If you don't have a strong preference, go with `roadrunner`. It's the most stable and reliable Octane driver in my experience — mature, predictable under load, and with fewer surprises than the alternatives. FrankenPHP has a few rough edges and may not be mature enough for every workload yet (see the [FrankenPHP section](FrankenPHP.md)).
+1. **Development:** set `ENGINE` under `build.args` in `compose.yaml`: `fpm`, `swoole`, `roadrunner` or `frankenphp`.
+2. **Production:** pass it as a [build argument](Environment-Variables.md#build-arguments). Without it you get `fpm`.
 
-> **Why not OpenSwoole?**
->
-> There were enough rough edges that I decided not to support it.
+For an Octane engine, also:
 
-## Swoole
+1. [Install Octane](https://laravel.com/docs/octane#installation) and choose the same engine.
+2. Delete `OCTANE_SERVER` from `.env`. The image sets it, and with `fpm` in development it would start the wrong server.
+3. Set the [number of workers](#octane-workers) for production.
+4. If you also use it in development, install what `--watch` needs: `npm install --save-dev chokidar`.
 
-I recommend extending the octane command to set up a desired amount of workers.
-Auto mode will base itself on the machine's CPU availability, colliding with whatever sizing you prepared for the container.
+## Octane Workers
 
-Issues of timeouts may appear especially on small machines due to extreme CPU splitting
+By default Octane starts one worker per CPU of the server, not of the container. Add the number to the `app` service in `convox.yml`:
 
-Worker counts and the memory they need are in [Sizing](Sizing.md#web-app).
+```yaml
+environment:
+  - OCTANE_OPTIONS=--workers=4
+```
+
+The memory they need is in [Sizing](Sizing.md#web-app).
 
 ---
 
-[Home](Home.md) · Engines | [FrankenPHP](FrankenPHP.md) →
+← [Usage](Usage.md) | [Home](Home.md) | [FrankenPHP](FrankenPHP.md) →

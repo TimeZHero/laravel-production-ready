@@ -1,26 +1,48 @@
-A queue worker that scales to zero on SQS with KEDA, and the alternatives for racks without it.
+The worker starts with the first job and stops when the queue is empty. This needs [KEDA](https://keda.sh), already on in `rack.json`.
 
-The `queue` service scales to zero with [KEDA](https://keda.sh): no worker while the SQS queue is empty, one as soon as a message arrives, counting jobs already running so a worker is not removed mid-job. `count: 0-1` caps it at one worker. To run more, raise the maximum; `queueLength` is then the backlog each worker covers (`"10"` runs one worker per 10 messages).
+## Setup
 
-Convox does not create the queue. Once per environment, outside Convox:
+1. Install the AWS SDK: `sail composer require aws/aws-sdk-php`.
+2. Create an SQS queue per environment, with a visibility timeout of at least 90 seconds.
+3. Allow these actions on it, for the app's AWS keys or with [AWS Pod Identity](AWS-Pod-Identity.md):
 
-| Where       | What                                                                                                                                                                    |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Queue       | Visibility timeout of at least 90 seconds. On SQS it replaces `retry_after`, so it must exceed `--timeout=60`                                                         |
-| Dead letter | Optional. Its `maxReceiveCount` must be above `--tries` (3), or SQS moves a job there before Laravel records it in `failed_jobs`                                        |
-| IAM         | `app` and `scheduler` dispatch jobs: `sqs:SendMessage`. `queue` runs them: `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` |
-| App env     | `convox env set SQS_PREFIX=https://sqs.eu-west-1.amazonaws.com/<account-id> SQS_QUEUE=<queue-name>`                                                                     |
+   | Service | Actions |
+   | --- | --- |
+   | `app`, `scheduler` | `sqs:SendMessage` |
+   | `queue` | `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` |
 
-The app needs `aws/aws-sdk-php`. `awsRegion` in the trigger is written out because Convox fills `${…}` only from `convox env`; keep it equal to the queue's region. SQS caps a dispatch delay at 15 minutes, so `->delay()` beyond that throws.
+4. Point the app at it:
 
-Inspecting jobs:
+   ```bash
+   convox env set SQS_PREFIX=https://sqs.eu-west-1.amazonaws.com/<account-id> SQS_QUEUE=<queue-name> -a <app>
+   ```
 
-- **Failed jobs** stay in the `failed_jobs` table: `queue:failed`, `queue:retry` and `queue:flush` work as with any driver.
-- **Pending jobs** cannot be listed, only counted: `php artisan queue:monitor sqs:default`, `aws sqs get-queue-attributes`, or CloudWatch `ApproximateNumberOfMessagesVisible`. `queue:clear` purges the queue. Avoid "Poll for messages" in the SQS console: it counts as a delivery and hides the job for the visibility timeout.
+5. In another region, change `awsRegion` in `convox.yml` too.
 
-**Racks without KEDA** (anything but AWS, or `keda_enable=false`): Convox ignores `scale.autoscale` and runs the minimum of `count`, so `app` stays at one replica and `queue` at zero, with jobs never processed. There, use `scale.targets` on `app` (`cpu: 70`, `memory: 90`), give `queue` `count: 1` without `autoscale`, and set `QUEUE_CONNECTION` to `redis` or `database`, dropping `SQS_PREFIX` and `SQS_QUEUE`.
+For more workers, raise the maximum of `count`. `queueLength` is how many jobs each one covers.
 
-**Database queue instead of SQS** (undecided, not in `convox.yml`): KEDA's `mysql` scaler can count the `jobs` table instead. It keeps scale-to-zero without SQS, at the cost of one query every 30 seconds (`pollingInterval`), 2,880 a day per queue. The query is a count on the indexed `queue` column, and an awake worker already polls the same table every 3 seconds (`--sleep=3`). A higher `scale.autoscale.pollingInterval` means fewer queries, and the first job then waits longer for its worker.
+## Inspect Jobs
+
+- **Failed:** `queue:failed`, `queue:retry` and `queue:flush`, as usual.
+- **Pending:** SQS can only count them: `php artisan queue:monitor sqs:<queue-name>`, from the `queue` service or with `sqs:GetQueueAttributes`.
+
+## Good to Know
+
+- **Don't use "Poll for messages" in the SQS console:** it counts as a try and hides the job from the worker.
+- **`->delay()` can't exceed 15 minutes.**
+- **With a dead-letter queue, set `maxReceiveCount` above 3** (`--tries`), or failed jobs never reach `failed_jobs`.
+
+## Without KEDA
+
+Outside AWS, or with `keda_enable=false`, `queue` would stay at zero and never run a job. In `convox.yml`:
+
+1. Set `QUEUE_CONNECTION` to `redis` or `database`, and remove `SQS_PREFIX` and `SQS_QUEUE`.
+2. On `queue`, set `count: 1` and remove `autoscale`.
+3. On `app`, replace `autoscale` with `targets`, with `cpu: 70` and `memory: 90`.
+
+## Database Queue Instead of SQS
+
+KEDA can also watch the `jobs` table, with one light query every 30 seconds. Not tried on a rack yet. Set `QUEUE_CONNECTION=database`, remove `SQS_PREFIX` and `SQS_QUEUE`, and replace the trigger of `queue`:
 
 ```yaml
 autoscale:
@@ -36,10 +58,9 @@ autoscale:
         queryValue: "1"
 ```
 
-- Running jobs stay in `jobs` until they finish, so they keep their worker. Delayed jobs don't wake it before they are due.
-- `passwordFromEnv` reads the worker's own environment, so the password stays out of `convox.yml`. `${DB_*}` must come from `convox env set`, and with [Environment Scope](Environment-Scope.md) the `queue` service must declare `DB_PASSWORD`.
-- Needs a database outside the cluster, such as RDS, reachable from the nodes: the rack's network policies keep KEDA away from a containerized `db`.
+- Set the `DB_*` variables with `convox env set`, and declare `DB_PASSWORD` on `queue`.
+- The database must be outside the cluster, such as RDS: KEDA can't reach a containerized one.
 
 ---
 
-← [AWS Pod Identity](AWS-Pod-Identity.md) | [Home](Home.md) · Deploying on Convox | [Deploy Failure Detection](Deploy-Failure-Detection.md) →
+← [AWS Pod Identity](AWS-Pod-Identity.md) | [Home](Home.md) | [Deploy Failure Detection](Deploy-Failure-Detection.md) →

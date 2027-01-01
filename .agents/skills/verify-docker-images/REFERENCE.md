@@ -1029,7 +1029,7 @@ Wait for `healthy` as in step 12. `URL` is the mapped port; `C` the container.
 | T13 | Queued job | `curl -s URL/check/queue`, then `docker exec C php artisan queue:work --once`, then `docker exec C cat storage/app/private/job.txt` | `queued`, exit 0, `job-ok` |
 | T14 | Scheduled task | `docker exec C php artisan schedule:test --name=inspire` | Exit 0 |
 | T15 | Tinker, one-shot | `docker exec C php artisan tinker --execute="echo 'tinker-ok';" 2>&1` | Contains `tinker-ok`; no `read-only` or `not writable` |
-| T16 | Tinker, interactive session | `echo "echo 'tinker-ok';" \| docker exec -i C php artisan tinker 2>&1` | Same as T15. FrankenPHP fails with `cli_set_process_title()`, with or without hardening (`wiki/FrankenPHP.md` Quirks): record, don't fail |
+| T16 | Tinker, interactive session | `echo "echo 'tinker-ok';" \| docker exec -i C php artisan tinker 2>&1` | Same as T15. FrankenPHP fails with `cli_set_process_title()`, with or without hardening (`wiki/FrankenPHP.md`, Good to Know): record, don't fail |
 | T17 | Maintenance mode | `docker exec C php artisan down`, `curl` `/` , `docker exec C php artisan up`, `curl` `/` | `503`, then `200` |
 | T18 | Rebuild caches at runtime | `docker exec C sh -c 'php artisan optimize:clear && php artisan optimize'` | Exit 0 |
 | T19 | Everyday artisan | `docker exec C sh -c 'php artisan route:list && php artisan migrate:status && php artisan view:cache && php artisan event:cache'` | Exit 0 |

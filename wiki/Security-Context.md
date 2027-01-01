@@ -1,44 +1,51 @@
-Read-only root, non-root user and dropped capabilities for every container, and what the app has to do differently because of it.
+On Convox every service runs as a non-root user on a read-only filesystem. `convox.yml` already sets it up. This page covers what changes for the app; local development is not affected.
 
-Every service in `convox.yml` runs with a hardened `securityContext`. It is declared once under `x-shared` and aliased by every service. Convox ignores YAML merge keys (`<<:`): a service merged that way silently loses these settings, so alias each key.
+## Public Files
 
-| Setting | What it stops |
+Store them on S3:
+
+1. Install the driver: `sail composer require league/flysystem-aws-s3-v3 "^3.0" --with-all-dependencies`.
+2. Add `FILESYSTEM_DISK=s3` to `environment` in `convox.yml`. Laravel's default is the container's own disk.
+
+The `public` disk works, but each container has its own and loses it on every deploy.
+
+## One-Off Commands
+
+Add `--use-service-volume`, or artisan can't start:
+
+```bash
+convox run app --use-service-volume php artisan tinker
+```
+
+`convox exec` and timers don't need it.
+
+## Writable Paths
+
+Writing anywhere else fails with `Read-only file system`. Everything here is lost when the container is replaced:
+
+| Path | Used for |
 | --- | --- |
-| `readOnlyRootFilesystem: true` | Code execution in the app cannot change the app: no edited `vendor/`, no script injected into `public/build`, no dropped binaries |
-| `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 65534` (`nobody`) | Kubernetes refuses to start the pod if the image ever runs as root, e.g. after a Dockerfile regression |
-| `allowPrivilegeEscalation: false` | setuid and file-capability binaries cannot raise privileges |
-| `capabilities.drop: [ALL]` | A process that still becomes root inside the container gets none of root's powers |
-| `seccompProfile: RuntimeDefault` | Blocks kernel calls a web app never makes (`mount`, `unshare`, `bpf`, …), common in container escapes. Docker applies it by default; Kubernetes does not |
+| `/tmp` | Uploads and runtime files |
+| `/app/storage` | Compiled views, file cache, local disks |
+| `/app/bootstrap/cache` | `optimize` |
+| `/home/nobody` | Tinker |
 
-**Writable paths.** With a read-only root, only the `emptyDir` volumes can be written:
+For another path, add an `emptyDir` to `volumeOptions` in `convox.yml`. [FrankenPHP](FrankenPHP.md#setup) needs two more.
 
-| Path | Why |
+## What It Protects
+
+| Setting | Effect |
 | --- | --- |
-| `/tmp` | Uploads, `sys_get_temp_dir()`, the php-fpm socket, nginx and supervisord runtime files |
-| `/app/storage` | Logs, compiled views, file cache and sessions, local disks, Octane state |
-| `/app/bootstrap/cache` | `optimize` at container start |
-| `/home/nobody` (`$HOME`) | Tinker's config and history. Without it Tinker stops with `Writing to directory … is not allowed` |
+| `readOnlyRootFilesystem` | An attacker who runs code in the app can't change it |
+| `runAsNonRoot`, `runAsUser`, `runAsGroup` | The container does not start as root, even by mistake |
+| `allowPrivilegeEscalation`, `capabilities.drop` | A process can't gain root's powers |
+| `seccompProfile` | Blocks kernel calls used to escape the container. Kubernetes leaves it off by default |
 
-FrankenPHP also needs `/config` and `/data` (Caddy), as two more `emptyDir` entries.
+## Good to Know
 
-**Ownership.** The production image keeps the code root-owned. The app user owns only `storage/` and `bootstrap/cache`. Where the root filesystem is writable (a plain `docker run`, another orchestrator), the app still cannot rewrite its own code.
-
-An `emptyDir` belongs to one pod: it survives a container restart and is lost when the pod is replaced. It is disk, not memory, so it does not count against `scale.memory`.
-
-**What changes for the app:**
-
-- **Public files belong on S3.** `public/storage` is linked at build time, so `php artisan storage:link` is not needed (it fails on the read-only root). In local development the entrypoint runs it on boot instead, since `public/` is your bind-mounted project. The `public` disk still works, but each pod has its own and loses it on restart.
-- **Run one-off commands with `--use-service-volume`.** `convox run` copies the service's `securityContext` but not its `emptyDir` volumes, so without the flag nothing is writable and artisan cannot boot. `convox exec` into a running process and Convox Timers need nothing.
-
-  ```bash
-  convox run app --use-service-volume php artisan tinker
-  ```
-
-- **No `composer`, `npm` or code edits in a running container.** They were never a fix that survived the next pod.
-- **Files the app writes at runtime outside `storage/` and `bootstrap/cache`** fail with `Read-only file system`. Octane's own ones are handled at build time: RoadRunner's `.rr.yaml` and FrankenPHP's `public/frankenphp-worker.php`.
-
-Local development is unaffected: `compose.yaml` runs the `development` image without any of this. Verified with section T of the verify skill (Docker equivalents, all four engines) and on a Convox local rack.
+- **Don't use `<<:` in `convox.yml`:** Convox ignores it without an error, and the service loses these settings. Use an alias for each key.
+- **Don't run `storage:link` in production:** it fails, and the link is already in the image.
 
 ---
 
-← [Trusted Proxies](Trusted-Proxies.md) | [Home](Home.md) · Laravel best practices | [Production Image](Production-Image.md) →
+← [Sizing](Sizing.md) | [Home](Home.md) | [Deploying on Convox](Deploying-on-Convox.md) →

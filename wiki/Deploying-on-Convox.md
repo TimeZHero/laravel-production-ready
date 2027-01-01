@@ -1,36 +1,56 @@
-What this repo's [`convox.yml`](https://github.com/TimeZHero/laravel-production-ready/blob/main/convox.yml) runs, and where each Convox-specific setting is explained. The best-practices pages apply on any platform; this path covers what Convox adds on top.
+## Once per Rack
 
-## Services
+- **New rack:** install it with the settings in [`rack.json`](https://github.com/TimeZHero/laravel-production-ready/blob/main/rack.json):
 
-One image runs as three services. Each picks its role through its command and states its own migration policy (see [Container Startup](Container-Startup.md)).
+  ```bash
+  convox rack install aws <rack> region=eu-west-1 $(jq -r 'to_entries[] | "\(.key)=\(.value)"' rack.json)
+  ```
 
-| Service | Command | Scale | Details |
-| --- | --- | --- | --- |
-| `app` | the image's `CMD` (web server on port 8080) | 2–30, autoscaled on CPU and memory. Two, so losing a node does not take the app down | [Timeouts and Shutdown](Timeouts-and-Shutdown.md), [Sizing](Sizing.md#web-app) |
-| `queue` | `php artisan queue:work …` | 0–1, woken by KEDA on the first SQS message | [Queue on SQS](Queue-on-SQS.md), [Sizing](Sizing.md#queue-workers) |
-| `scheduler` | `php artisan schedule:work --whisper` | 1 | [Scheduler](Scheduler.md) |
+- **Rack already in use:** follow [Rack Parameters](Rack-Parameters.md). Some settings cause downtime.
 
-Every service shares the same hardened `securityContext` and writable volumes, declared once under `x-shared` (see [Security Context](Security-Context.md)).
+## Once per App
 
-## Resources
+1. Create it:
 
-| Resource | Type | Notes |
+   ```bash
+   convox apps create <app> -r <rack>
+   ```
+
+2. In `convox.yml`, set `APP_NAME`, remove the variables you don't use and declare the ones that are missing. Then turn on [Environment Scope](Environment-Scope.md).
+3. In production, replace `db` and `redis` with managed ones (`rds-*`, `elasticache-*`). The sample's run as a single container each.
+4. Create the queue: [Queue on SQS](Queue-on-SQS.md).
+5. Generate the app key:
+
+   ```bash
+   php artisan key:generate --show
+   ```
+
+6. Set every variable that has no value in `convox.yml`, or the deploy is refused:
+
+   ```bash
+   convox env set APP_DOMAIN=<domain> APP_KEY=<key> DB_CONNECTION=mariadb CACHE_STORE=redis -a <app>
+   ```
+
+   The same for `AWS_*`, unless you use [AWS Pod Identity](AWS-Pod-Identity.md) for the keys.
+7. Point the domain at the `Router` address shown by `convox rack`.
+
+## Every Deploy
+
+Run `convox deploy` with the [build arguments](Environment-Variables.md#build-arguments). It fails if Convox [rolls the release back](Deploy-Failure-Detection.md).
+
+## What Runs
+
+| Service | Runs | Containers |
 | --- | --- | --- |
-| `db` | `mariadb`, version `12` (the 12.3 LTS) | `storage: 2` GiB volume (Convox default 10). Zonal disk: the rack needs a node in its zone |
-| `redis` | `redis` template running `valkey/valkey:9` | Always one replica, no volume: when its node goes, so do Redis and its data. See [Redis](Redis.md#when-redis-goes-down) |
+| `app` | The web server, on port 8080 | 2–30 |
+| `queue` | `queue:work` | 0–1 |
+| `scheduler` | `schedule:work` | 1 |
 
-`type` picks Convox's template (objects, port, connection variables such as `DB_URL` and `REDIS_URL`); `image` only swaps the container. Convox recommends containerized resources for development and staging: for production use the managed `rds-*` and `elasticache-*` types. A containerized resource runs one replica and Convox has no option for more, so a lost node takes it down until Kubernetes starts it elsewhere (about five minutes by default).
+## Good to Know
 
-## Deploying
-
-Pass the build args with `convox deploy` (see [Environment Variables](Environment-Variables.md)). `convox deploy` exits non-zero when Convox rolls the release back (see [Deploy Failure Detection](Deploy-Failure-Detection.md)).
-
-## Once per Rack and App
-
-- **Rack:** apply the settings in [`rack.json`](https://github.com/TimeZHero/laravel-production-ready/blob/main/rack.json), reading [Rack Parameters](Rack-Parameters.md) first: some recreate the load balancer or replace nodes.
-- **App:** `convox apps params set EnvironmentScope=service -a <app>` (see [Environment Scope](Environment-Scope.md)). App parameters live on the app, not in any file.
-- **Per environment, outside Convox:** the SQS queue and its IAM permissions ([Queue on SQS](Queue-on-SQS.md)), and an IAM policy for S3 if you use [AWS Pod Identity](AWS-Pod-Identity.md).
+- **The sample `db` has a 2 GB disk** tied to one availability zone: the rack needs a server there.
+- **The sample `redis` runs Valkey.** `type` decides the connection variables, `image` what actually runs.
 
 ---
 
-[Home](Home.md) · Deploying on Convox | [Rack Parameters](Rack-Parameters.md) →
+← [Security Context](Security-Context.md) | [Home](Home.md) | [Rack Parameters](Rack-Parameters.md) →

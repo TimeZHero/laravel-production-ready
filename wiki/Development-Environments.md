@@ -1,102 +1,79 @@
-Cut the cost of a shared dev or staging environment on Convox: the app sleeps until someone opens it, and the scheduler runs in office hours only.
+The app sleeps until someone opens it, and the scheduler runs in office hours only. **Not for production.** AWS racks, 3.26.3 or newer.
 
-**Not for production.** None of this is in `rack.json` or `convox.yml`: turn it on only on the rack and apps that need it. AWS racks, 3.26.3 or newer.
+## Setup
 
-| Service | When it runs |
-| --- | --- |
-| `app` | Starts on the first request, stops after 15 minutes without requests |
-| `queue` | Already this way in every environment: a worker only while SQS has jobs ([Queue on SQS](Queue-on-SQS.md)) |
-| `scheduler` | Monday to Friday, 8:00–19:00 |
-| `db`, `redis` in the rack | Always. Only the [rack schedule](#turn-the-whole-rack-off) stops them |
+1. Enable it on the rack. The add-on is still in beta:
 
-You pay for servers, not containers: a sleeping service saves money only when the rack can then drop a server.
+   ```bash
+   convox rack params set keda_enable=true keda_http_enable=true -r <rack>
+   ```
 
-## 1. Enable It on the Rack
+2. Copy `convox.yml` to `convox.dev.yml` and change these keys only:
 
-```bash
-convox rack params set keda_enable=true keda_http_enable=true -r <rack>
-```
+   ```yaml
+   services:
+     app:
+       # A request waits this long for the app to start
+       timeout: 180
+       scale:
+         count: 0-1
+         autoscale:
+           cooldownPeriod: 900
+           http:
+             concurrency: 20
+         cpu: 250
+         memory: 1024
 
-`keda_http_enable` installs the [KEDA HTTP add-on](https://github.com/kedacore/http-add-on), still in beta. A deploy that uses it on a rack without it is refused.
+     scheduler:
+       scale:
+         count: 0-1
+         autoscale:
+           custom:
+             - type: cron
+               metadata:
+                 timezone: Europe/Rome
+                 start: 0 8 * * 1-5
+                 end: 0 19 * * 1-5
+                 desiredReplicas: "1"
+         cpu: 120
+         memory: 256
+   ```
 
-## 2. Add a Dev Manifest
+3. Set up [Trusted Proxies](Trusted-Proxies.md) with `'private_ranges'`, not `'*'`.
+4. Deploy:
 
-Copy `convox.yml` to `convox.dev.yml` and change two services. Leave their other keys as they are:
+   ```bash
+   convox deploy -m convox.dev.yml -a <app> -r <rack>
+   ```
 
-```yaml
-services:
-  app:
-    # A request waits this long for the app to start
-    timeout: 180
-    scale:
-      count: 0-1
-      autoscale:
-        cooldownPeriod: 900
-        http:
-          concurrency: 20
-      cpu: 250
-      memory: 1024
+5. Wake the app, as the last step of the pipeline:
 
-  scheduler:
-    scale:
-      count: 0-1
-      autoscale:
-        custom:
-          - type: cron
-            metadata:
-              timezone: Europe/Rome
-              start: 0 8 * * 1-5
-              end: 0 19 * * 1-5
-              desiredReplicas: "1"
-      cpu: 120
-      memory: 256
-```
+   ```bash
+   curl --fail --max-time 180 https://<domain>/up
+   ```
 
-To keep the app awake in office hours too, and asleep on demand only outside them, add the same `custom` block to `app`, next to `http`. Nobody waits for a start during the day, but it saves less.
+   **Don't skip it.** A deploy does not start a sleeping app: until the first request migrations don't run, and a broken release looks fine.
 
-## 3. Check the Trusted Proxies
-
-The add-on is one more proxy in front of the app, and it adds the router's address to `X-Forwarded-For`. Laravel skips it with the `'private_ranges'` setting from [Trusted Proxies](Trusted-Proxies.md); `'*'` would take the router for the visitor.
-
-## 4. Deploy and Wake It
-
-```bash
-convox deploy -m convox.dev.yml -a <app> -r <rack>
-```
-
-Then open the app, or make it the last step of the pipeline:
-
-```bash
-curl --fail --max-time 180 https://<domain>/up
-```
-
-**Don't skip this.** A deploy does not start an app that is asleep, so until the first request:
-
-- the migrations don't run, and `queue` and `scheduler` wait for them (`RUN_MIGRATIONS=wait`);
-- a broken release looks fine. Convox doesn't roll it back later either: the `curl` is what fails.
-
-## Good to Know
-
-- **Any request wakes the app**: bots, uptime monitors, webhooks. Leave dev out of the monitors. An open WebSocket keeps it awake.
-- **The first visitor waits** for the container, the migrations and, if the rack dropped it, a new server. After 179 seconds they get a 504.
-- **Calls from other services** must use the public domain. The internal address does not wake the app.
-- **Tasks due while the scheduler is off are skipped**, not caught up.
+To keep the app awake in office hours, add the scheduler's `custom` block to `app`, next to `http`.
 
 ## Turn the Whole Rack Off
 
-On a rack that hosts only dev environments, stop its servers at night and on weekends. This stops everything on it, databases included:
+Stops every server at night and on weekends, with the databases that run on the rack. Times are in **UTC**:
 
 ```bash
 convox rack params set schedule_rack_scale_down="0 19 * * 1-5" schedule_rack_scale_up="0 6 * * 1-5" -r <rack>
 ```
 
-- Times are **UTC**, with no daylight saving.
-- While it is off nothing wakes up, whoever calls.
-- Databases keep their volume; the containerized Redis restarts empty.
-- It has no effect on a rack with Karpenter.
+It has no effect on a rack with Karpenter.
 
-Use either this or the per-service settings above, or both: sleeping in the day, off at night.
+## Good to Know
+
+- **You save only if the rack can drop a server:** you pay for servers, not containers.
+- **Any request wakes the app:** leave it out of uptime monitors. An open WebSocket keeps it awake.
+- **The first visitor waits** for the start and the migrations. After 3 minutes they get a 504.
+- **Other services must call it on its public domain:** the internal address does not wake it.
+- **Tasks due while the scheduler is off are skipped.**
 
 ---
 
-← [Deploy Failure Detection](Deploy-Failure-Detection.md) | [Home](Home.md) · Deploying on Convox
+← [Deploy Failure Detection](Deploy-Failure-Detection.md) | [Home](Home.md)

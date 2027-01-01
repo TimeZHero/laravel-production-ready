@@ -2,49 +2,50 @@ Best practices for running Laravel in production, plus an opinionated local deve
 
 Supports PHP-FPM and the Octane engines, with a sample [Convox](https://convox.com/) (Kubernetes) configuration.
 
-Copy what you need into your project: most pages explain *why* a setting is the way it is, so you can keep, change or drop it knowingly.
+This guide targets the latest Laravel release: check each feature against the version your app runs.
 
-## Table of Contents
+Follow the steps in order, and skip what you don't need.
 
-- [Usage](Usage.md)
+## 1. [Copy the Files](Usage.md)
 
-### Laravel Best Practices
+## 2. Choose the Engine
 
-1. [Application Safeguards](Application-Safeguards.md)
-2. [Dependency Cooldowns](Dependency-Cooldowns.md)
-3. [Environment Variables](Environment-Variables.md)
-4. [Container Startup](Container-Startup.md)
-5. [Migrations](Migrations.md)
-6. [Scheduler](Scheduler.md)
-7. [Timeouts and Shutdown](Timeouts-and-Shutdown.md)
-8. [Sizing](Sizing.md)
-9. [Redis](Redis.md)
-10. [Trusted Proxies](Trusted-Proxies.md)
-11. [Security Context](Security-Context.md)
-12. [Production Image](Production-Image.md)
+- [Pick one and set it up](Engines.md)
+- [Check what changes with FrankenPHP](FrankenPHP.md)
 
-### Local Development
+## 3. Set Up Local Development
 
-1. [Local Development](Local-Development.md)
-2. [Local Domains](Local-Domains.md)
-3. [Tooling](Tooling.md)
-4. [Testing](Testing.md)
+- [Run the app with Sail](Local-Development.md)
+- [Give it an HTTPS domain](Local-Domains.md)
+- [Add code style and static analysis](Tooling.md)
+- [Set up the tests](Testing.md)
 
-### Engines
+## 4. Configure the App
 
-1. [Engines](Engines.md)
-2. [FrankenPHP](FrankenPHP.md)
+- [Turn on Laravel's safeguards](Application-Safeguards.md)
+- [Trust the proxies](Trusted-Proxies.md)
+- [Delay new dependency releases](Dependency-Cooldowns.md)
+- [Set the variables and the release name](Environment-Variables.md)
+- [Tune Redis](Redis.md)
 
-### Deploying on Convox
+## 5. Prepare for Production
 
-1. [Deploying on Convox](Deploying-on-Convox.md)
-2. [Rack Parameters](Rack-Parameters.md)
-3. [Environment Scope](Environment-Scope.md)
-4. [AWS Pod Identity](AWS-Pod-Identity.md)
-5. [Queue on SQS](Queue-on-SQS.md)
-6. [Deploy Failure Detection](Deploy-Failure-Detection.md)
-7. [Development Environments](Development-Environments.md)
+Change only what your app needs.
 
----
+- [Set the upload limits and headers](Production-Image.md)
+- [See what a container does at start](Container-Startup.md)
+- [Plan the migrations](Migrations.md)
+- [Run scheduled tasks](Scheduler.md)
+- [Set the time limits](Timeouts-and-Shutdown.md)
+- [Size CPU and memory](Sizing.md)
+- [Work with a read-only filesystem](Security-Context.md)
 
-[Roadmap](Roadmap.md): open items and decisions on hold
+## 6. Deploy on Convox
+
+- [Prepare the rack and the app](Deploying-on-Convox.md)
+- [Update a rack already in use](Rack-Parameters.md)
+- [Limit which variables each service gets](Environment-Scope.md)
+- [Replace stored AWS keys](AWS-Pod-Identity.md)
+- [Create the queue](Queue-on-SQS.md)
+- [Roll back broken releases](Deploy-Failure-Detection.md)
+- [Let development environments sleep](Development-Environments.md)

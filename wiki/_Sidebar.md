@@ -1,35 +1,38 @@
 **[Home](Home.md)**
 
-**[Usage](Usage.md)**
+**[1. Copy the Files](Usage.md)**
 
-**Laravel best practices**
+**2. Choose the Engine**
 
-- [Application Safeguards](Application-Safeguards.md)
-- [Dependency Cooldowns](Dependency-Cooldowns.md)
-- [Environment Variables](Environment-Variables.md)
-- [Container Startup](Container-Startup.md)
-- [Migrations](Migrations.md)
-- [Scheduler](Scheduler.md)
-- [Timeouts and Shutdown](Timeouts-and-Shutdown.md)
-- [Sizing](Sizing.md)
-- [Redis](Redis.md)
-- [Trusted Proxies](Trusted-Proxies.md)
-- [Security Context](Security-Context.md)
-- [Production Image](Production-Image.md)
+- [Engines](Engines.md)
+- [FrankenPHP](FrankenPHP.md)
 
-**Local development**
+**3. Set Up Local Development**
 
 - [Local Development](Local-Development.md)
 - [Local Domains](Local-Domains.md)
 - [Tooling](Tooling.md)
 - [Testing](Testing.md)
 
-**Engines**
+**4. Configure the App**
 
-- [Engines](Engines.md)
-- [FrankenPHP](FrankenPHP.md)
+- [Application Safeguards](Application-Safeguards.md)
+- [Trusted Proxies](Trusted-Proxies.md)
+- [Dependency Cooldowns](Dependency-Cooldowns.md)
+- [Environment Variables](Environment-Variables.md)
+- [Redis](Redis.md)
 
-**Deploying on Convox**
+**5. Prepare for Production**
+
+- [Production Image](Production-Image.md)
+- [Container Startup](Container-Startup.md)
+- [Migrations](Migrations.md)
+- [Scheduler](Scheduler.md)
+- [Timeouts and Shutdown](Timeouts-and-Shutdown.md)
+- [Sizing](Sizing.md)
+- [Security Context](Security-Context.md)
+
+**6. Deploy on Convox**
 
 - [Deploying on Convox](Deploying-on-Convox.md)
 - [Rack Parameters](Rack-Parameters.md)

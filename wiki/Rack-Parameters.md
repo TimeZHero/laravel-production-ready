@@ -1,27 +1,51 @@
-The rack-wide settings in `rack.json`, and which ones disrupt an existing rack.
+[`rack.json`](https://github.com/TimeZHero/laravel-production-ready/blob/main/rack.json) is for AWS, on rack and CLI 3.26.3 or newer. Other clouds support only part of it.
 
-[`rack.json`](https://github.com/TimeZHero/laravel-production-ready/blob/main/rack.json) is a sample set of rack parameters for AWS: only values that differ from Convox's defaults. It needs rack and CLI 3.26.3 or newer. Azure, GCP and DigitalOcean racks support only some of them (no `proxy_protocol` or network policies, for example), so review the file against your provider's parameters. On an existing AWS rack, don't apply it in one go: some parameters recreate resources or need an order:
+## Setup
 
-- `high_availability` is install-time only.
-- `proxy_protocol` recreates the load balancer: 5–10 minutes of downtime. Change it in its own command, before `router_type`. If the rack has `disable_convox_resolver` only for this, remove it: since 3.26.2 pods can call public domains without it. The change reaches each app at its next deploy.
-- `router_type: envoy-gateway` replaces ingress-nginx, which the Kubernetes project [retired](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/); Convox still patches its own build. Apps, domains and certificates stay as they are, with no redeploy.
-  - Traffic moves on its own once every route is ready. `convox rack` shows the progress and what blocks it: `nginx_additional_config`, or nginx annotations Envoy does not support.
-  - nginx stays as a standby, so both routers use node capacity. Once it works, remove nginx with `convox rack params set router_migration=complete`. `router_type=nginx` goes back.
-  - Envoy sends uploads on as they arrive instead of collecting them first. The nginx in our images still collects them; FrankenPHP has none, so a slow upload can keep a worker busy.
-  - Not available on DigitalOcean.
-- `fast_image_pull_enable` and `ebs_volume_encryption_enabled` replace every node.
-- `eks_access_entries` cannot be turned off again. `aws-auth` keeps working, so existing `kubectl` access is unchanged.
-- `network_policy_enable` blocks calls between apps on their internal addresses. Calls through public domains still work.
-- `app_rack_url_disable` drops `RACK_URL`, which carries the rack API password, from every app at its next deploy. An app that calls the Rack API needs its own `convox rack access` token set as `RACK_URL` first. Needs rack and CLI 3.26.1+: older racks remove the parameter with a notice.
-- `imds_http_tokens`, `imds_http_hop_limit`, `pod_imds_block_enabled` and `build_imds_block_enabled` keep containers and Dockerfile `RUN` steps away from the AWS credentials of their node. The two blocks are network rules that start a few seconds after a container; the hop limit closes that gap.
-  - An app or build that used the node's credentials loses AWS access: give apps [Pod Identity](AWS-Pod-Identity.md) or keys.
-  - On an existing rack, set `pod_identity_agent_enable` first and let that update finish: the CLI refuses the hop limit without it. The hop limit replaces every node.
-- `build_registry_scope: app` lets a build use only its own app's images from the rack registry. Public images (`redis`, `valkey/valkey`) and other registries work as before. A base image shared between apps must live outside the rack registry.
-- `deploy_progress_deadline` and `deploy_crash_restart_limit` turn on [Deploy Failure Detection](Deploy-Failure-Detection.md) for every app on the rack. An app whose containers exit while they wait (an entrypoint that exits on a busy migration lock, a boot that seeds for minutes) gets rolled back: give it its own `deployment` values in its `convox.yml`, or `crashRestartLimit: -1` to opt out. Needs rack 3.25.5+.
-- `pod_security_standard: restricted` only warns (`pod_security_mode` defaults to `warn`). Set `enforce` only when every app on the rack hardens all its services like [`convox.yml`](https://github.com/TimeZHero/laravel-production-ready/blob/main/convox.yml) and uses managed resources (`rds-*`, `elasticache-*`): containerized `mariadb`, `redis` and the like are rejected.
+- **New rack:** apply the whole file when you [install it](Deploying-on-Convox.md#once-per-rack).
+- **Rack in use:** apply it in steps, in this order, with `convox rack params set <name>=<value> -r <rack>`.
 
-`router_log_redact_params` masks the listed query parameters (tokens, passwords, OAuth codes) in the router logs. Add your app's own secret names. It does not reach tokens in the path, such as Laravel's `/reset-password/{token}`, names with brackets (`user[token]`), or the access log nginx writes inside the app container.
+| Step | Parameter | Effect on a live rack |
+| --- | --- | --- |
+| 1 | `proxy_protocol`, alone | **5–10 minutes of downtime** |
+| 2 | `router_type: envoy-gateway` | None: traffic moves when the new router is ready. See [below](#moving-to-envoy) |
+| 3 | `pod_identity_agent_enable`, alone | None. Let it finish before the next step |
+| 4 | `imds_http_hop_limit`, `fast_image_pull_enable`, `ebs_volume_encryption_enabled` | Replace every server |
+| 5 | The rest | See the next table |
+
+`high_availability` can only be set when the rack is created.
+
+## Can Break Existing Apps
+
+| Parameter | What stops working | Fix |
+| --- | --- | --- |
+| `network_policy_enable` | Calls between apps on internal addresses | Use the public domain |
+| `imds_*`, `*_imds_block_enabled` | Apps and builds using the server's AWS permissions | [Pod Identity](AWS-Pod-Identity.md) or keys |
+| `app_rack_url_disable` | Apps that call the Rack API | Set their own token from `convox rack access` as `RACK_URL` first |
+| `build_registry_scope: app` | Base images shared between apps in the rack's registry | Move them to another registry |
+| `deploy_progress_deadline`, `deploy_crash_restart_limit` | Apps that start slowly, or exit while they wait | [Their own limits](Deploy-Failure-Detection.md#change-the-limits) |
+
+## Moving to Envoy
+
+Not tried on one of our racks yet. nginx's router was [retired](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/) by Kubernetes. Apps, domains and certificates stay as they are.
+
+1. Set `router_type=envoy-gateway`. `convox rack` shows the progress and what blocks it.
+2. Once it works, remove nginx:
+
+   ```bash
+   convox rack params set router_migration=complete -r <rack>
+   ```
+
+To go back before step 2, set `router_type=nginx`. Not available on DigitalOcean.
+
+## Good to Know
+
+- **`eks_access_entries` can't be turned off again.**
+- **`pod_security_standard: restricted` only warns.** Add `pod_security_mode=enforce` only if every app is hardened like `convox.yml` and uses managed databases: containerized ones are rejected.
+- **`router_log_redact_params` hides secrets in query strings only.** Add your own names. It can't hide tokens in the path (`/reset-password/{token}`), names with brackets (`user[token]`), or anything in the container's own nginx log.
+- **`disable_convox_resolver` is no longer needed** with `proxy_protocol`: remove it.
+- **With FrankenPHP, a slow upload keeps a worker busy:** Envoy passes it on as it arrives. The other engines have nginx in the container to collect it first.
 
 ---
 
-← [Deploying on Convox](Deploying-on-Convox.md) | [Home](Home.md) · Deploying on Convox | [Environment Scope](Environment-Scope.md) →
+← [Deploying on Convox](Deploying-on-Convox.md) | [Home](Home.md) | [Environment Scope](Environment-Scope.md) →

@@ -1,30 +1,37 @@
-Pest, Pint and Larastan, with one `lint` command.
+## Install
 
-Pest for tests (defaults in [Testing](Testing.md)), Pint for code style, Larastan for static analysis:
+1. Pest 5, which brings its own PHPUnit. Its defaults are in [Testing](Testing.md):
 
-```bash
-sail composer require pestphp/pest --dev --with-all-dependencies
-sail pest --init
-sail composer require --dev larastan/larastan laravel/pint
-```
+   ```bash
+   sail composer remove --dev phpunit/phpunit
+   sail composer require --dev "pestphp/pest:^5.0" --with-all-dependencies
+   sail pest --init
+   ```
 
-- **Pest with Test Impact Analysis** — locally Pest runs only the tests affected by your changes; CI runs the full suite. Setup and limits are in [Testing](Testing.md#test-impact-analysis). It needs a coverage driver: the development image runs Xdebug with `xdebug.mode=debug,coverage` ([`confs/xdebug.ini`](https://github.com/TimeZHero/laravel-production-ready/blob/main/confs/xdebug.ini)).
-- **Larastan** — copy [`stubs/phpstan.neon`](https://github.com/TimeZHero/laravel-production-ready/blob/main/stubs/phpstan.neon) to the project root.
-- **Pint** — run it on the whole project (`sail pint`). `--dirty` works only in the main checkout: in a git worktree, `.git` is a pointer to a host path the container cannot see, so git-based options fail inside it.
+2. Larastan and Pint:
 
-Run both checks with one command by adding a `lint` script to `composer.json`, then `sail composer lint`:
+   ```bash
+   sail composer require --dev larastan/larastan laravel/pint
+   ```
 
-```json
-{
-    "scripts": {
-        "lint": [
-            "@php vendor/bin/pint --test",
-            "@php vendor/bin/phpstan analyse --memory-limit=1G"
-        ]
-    }
-}
-```
+3. Copy [`stubs/phpstan.neon`](https://github.com/TimeZHero/laravel-production-ready/blob/main/stubs/phpstan.neon) to the project root.
+4. Add one command for both checks to `composer.json`, then run `sail composer lint`:
+
+   ```json
+   {
+       "scripts": {
+           "lint": [
+               "@php vendor/bin/pint --test",
+               "@php vendor/bin/phpstan analyse --memory-limit=1G"
+           ]
+       }
+   }
+   ```
+
+## Good to Know
+
+- **`sail pint --dirty` fails in a git worktree**: the container cannot see the repository. Run `sail pint` there.
 
 ---
 
-← [Local Domains](Local-Domains.md) | [Home](Home.md) · Local development | [Testing](Testing.md) →
+← [Local Domains](Local-Domains.md) | [Home](Home.md) | [Testing](Testing.md) →
