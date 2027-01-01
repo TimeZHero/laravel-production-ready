@@ -905,9 +905,22 @@
                   "new": false,
                   "number": 32,
                   "score": ""
+                },
+                {
+                  "id": "602e9bdc-f2e5-4a2d-9078-953c1a2b4482",
+                  "title": "Secrets in logged URLs",
+                  "status": "Open",
+                  "severity": "Medium",
+                  "type": "Information disclosure",
+                  "description": "Access logs record the full URL and referer: a password reset link leaves its token there.",
+                  "mitigation": "router_log_redact_params in rack.json masks secret query parameters in the Convox router logs. Accepted for now, not covered: the access log of nginx in the container (or FrankenPHP's), and tokens in the path such as /reset-password/{token}.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 38,
+                  "score": ""
                 }
               ],
-              "hasOpenThreats": false,
+              "hasOpenThreats": true,
               "isALog": true,
               "isEncrypted": false,
               "isSigned": false,

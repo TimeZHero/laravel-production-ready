@@ -20,7 +20,7 @@
   "eks_access_entries": "true",
   "cloudwatch_retention_in_days": "30",
   "access_log_retention_in_days": "30",
-  "router_log_redact_params": "signature,token,password",
+  "router_log_redact_params": "signature,token,_token,api_token,access_token,refresh_token,id_token,api_key,secret,client_secret,password,password_confirmation,code,otp",
   "cost_tracking_enable": "true",
   "releases_to_retain_after_active": "10",
   "deploy_progress_deadline": "300",

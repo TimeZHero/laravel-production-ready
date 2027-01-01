@@ -12,6 +12,8 @@ The rack-wide settings in `rack.json`, and which ones disrupt an existing rack.
 - `deploy_progress_deadline` and `deploy_crash_restart_limit` turn on [Deploy Failure Detection](Deploy-Failure-Detection.md) for every app on the rack. An app whose containers exit while they wait (an entrypoint that exits on a busy migration lock, a boot that seeds for minutes) gets rolled back: give it its own `deployment` values in its `convox.yml`, or `crashRestartLimit: -1` to opt out. Needs rack 3.25.5+.
 - `pod_security_standard: restricted` only warns (`pod_security_mode` defaults to `warn`). Set `enforce` only when every app on the rack hardens all its services like [`convox.yml`](https://github.com/TimeZHero/laravel-production-ready/blob/main/convox.yml) and uses managed resources (`rds-*`, `elasticache-*`): containerized `mariadb`, `redis` and the like are rejected.
 
+`router_log_redact_params` masks the listed query parameters (tokens, passwords, OAuth codes) in the router logs. Add your app's own secret names. It does not reach tokens in the path, such as Laravel's `/reset-password/{token}`, names with brackets (`user[token]`), or the access log nginx writes inside the app container.
+
 ---
 
 ← [Deploying on Convox](Deploying-on-Convox.md) | [Home](Home.md) · Deploying on Convox | [Environment Scope](Environment-Scope.md) →
