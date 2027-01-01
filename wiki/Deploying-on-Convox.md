@@ -6,7 +6,7 @@ One image runs as three services. Each picks its role through its command and st
 
 | Service | Command | Scale | Details |
 | --- | --- | --- | --- |
-| `app` | the image's `CMD` (web server on port 8080) | 1–30, autoscaled on CPU and memory | [Timeouts and Shutdown](Timeouts-and-Shutdown.md), [Sizing](Sizing.md#web-app) |
+| `app` | the image's `CMD` (web server on port 8080) | 2–30, autoscaled on CPU and memory. Two, so losing a node does not take the app down | [Timeouts and Shutdown](Timeouts-and-Shutdown.md), [Sizing](Sizing.md#web-app) |
 | `queue` | `php artisan queue:work …` | 0–1, woken by KEDA on the first SQS message | [Queue on SQS](Queue-on-SQS.md), [Sizing](Sizing.md#queue-workers) |
 | `scheduler` | `php artisan schedule:work --whisper` | 1 | [Scheduler](Scheduler.md) |
 
@@ -17,9 +17,9 @@ Every service shares the same hardened `securityContext` and writable volumes, d
 | Resource | Type | Notes |
 | --- | --- | --- |
 | `db` | `mariadb`, version `12` (the 12.3 LTS) | `storage: 2` GiB volume (Convox default 10). Zonal disk: the rack needs a node in its zone |
-| `redis` | `redis` template running `valkey/valkey:9` | No volume: data is lost when the pod restarts. Fine for cache and locks, not for sessions you care about |
+| `redis` | `redis` template running `valkey/valkey:9` | Always one replica, no volume: when its node goes, so do Redis and its data. See [Redis](Redis.md#when-redis-goes-down) |
 
-`type` picks Convox's template (objects, port, connection variables such as `DB_URL` and `REDIS_URL`); `image` only swaps the container. Convox recommends containerized resources for development and staging: for production durability use the managed `rds-*` and `elasticache-*` types.
+`type` picks Convox's template (objects, port, connection variables such as `DB_URL` and `REDIS_URL`); `image` only swaps the container. Convox recommends containerized resources for development and staging: for production use the managed `rds-*` and `elasticache-*` types. A containerized resource runs one replica and Convox has no option for more, so a lost node takes it down until Kubernetes starts it elsewhere (about five minutes by default).
 
 ## Deploying
 

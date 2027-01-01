@@ -94,7 +94,7 @@ services:
     termination:
       grace: 75
     scale:
-      count: 1-30
+      count: 2-30
       autoscale:
         cpu:
           threshold: 70

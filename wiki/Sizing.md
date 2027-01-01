@@ -10,7 +10,7 @@ The rule for every service: **PHP must hit its own `memory_limit` before the pod
 
 | Service     | `scale.cpu` | `scale.memory` | Count          | Sized for                                             |
 | ----------- | ----------- | -------------- | -------------- | ----------------------------------------------------- |
-| `app`       | 250         | 1024           | 1–30, autoscaled on CPU 70% / memory 90% | Concurrent requests (FPM children or Octane workers) |
+| `app`       | 250         | 1024           | 2–30, autoscaled on CPU 70% / memory 90% | Concurrent requests (FPM children or Octane workers) |
 | `queue`     | 250         | 320            | 0–1, KEDA wakes it on the first SQS message | One worker, one job at a time |
 | `scheduler` | 120         | 256            | 1              | `schedule:work` plus one `schedule:run` child         |
 
