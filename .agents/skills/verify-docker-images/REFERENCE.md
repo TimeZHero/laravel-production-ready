@@ -578,6 +578,7 @@ Verify using `ps aux` inside the container.
 | K6 | No dev multiplexer | fpm-production, roadrunner-production, swoole-production | Same ps output | Does **not** contain `artisan dev` |
 | K7 | Engine under supervisord | fpm-production | `docker exec CONTAINER ls /etc/supervisor.d/` | Contains `php-fpm.conf` |
 | K8 | Engine under supervisord | roadrunner-production, swoole-production | `docker exec CONTAINER ls /etc/supervisor.d/` | Contains `octane.conf` |
+| K11 | Probe answers while every worker is busy | fpm-production | `for request in $(seq 55); do curl -s -o /dev/null http://127.0.0.1:PORT/slow & done; sleep 2; curl -s -m 4 -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/up; wait` | `200` |
 | K12 | Two nginx workers | nginx-based production (3 containers) | `docker exec CONTAINER sh -c 'ps aux \| grep -c "[n]ginx: worker"'` | `2` |
 | K9 | FPM preloads the framework | fpm-production | `curl -s http://127.0.0.1:PORT/preloaded` | A number above `100`. `Can't preload unlinked class` warnings in the log are harmless |
 | K10 | No preloading elsewhere | the other 7 containers | `docker exec CONTAINER ls bootstrap/cache/preload.php` | `No such file` |

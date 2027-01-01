@@ -402,6 +402,19 @@
                   "new": false,
                   "number": 35,
                   "score": ""
+                },
+                {
+                  "id": "1cbb9313-4050-4889-8ffe-3112cd4ba626",
+                  "title": "Saturation restarts healthy pods",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Denial of service",
+                  "description": "Enough slow requests kept every worker busy, /up timed out and liveness restarted the pod, moving the load to the others.",
+                  "mitigation": "PHP-FPM keeps one worker for probes, unreachable through the ingress; stuck requests end within 60 seconds. Octane relies on its 30-second request limit.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 36,
+                  "score": ""
                 }
               ],
               "hasOpenThreats": false,

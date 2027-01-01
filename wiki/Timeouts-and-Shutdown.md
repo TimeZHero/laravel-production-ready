@@ -6,13 +6,13 @@ Every time limit here sits inside a longer one. When an inner limit is longer th
 
 | Layer   | Setting                                              | Value |
 | ------- | ---------------------------------------------------- | ----- |
-| PHP     | `max_execution_time` (`confs/php.ini`)               | 60    |
-| php-fpm | `request_terminate_timeout` (`confs/php-fpm.conf`)   | 60s   |
+| PHP     | `max_execution_time` (`confs/php.ini`)               | 40    |
+| php-fpm | `request_terminate_timeout` (`confs/php-fpm.conf`)   | 45s   |
 | Octane  | `max_execution_time` (your app's `config/octane.php`) | 30    |
 | nginx   | `fastcgi_read_timeout` (nginx default)               | 60s   |
 | Convox  | `timeout` on the `app` service (Convox default)      | 60    |
 
-On Linux, `max_execution_time` only counts time spent running PHP code. A request waiting on the database or an HTTP call can outlive it, so `request_terminate_timeout` is the wall-clock limit that actually ends a php-fpm request. The Octane engines use Octane's own `max_execution_time` instead; nginx's `proxy_read_timeout` in front of them is 3600 to keep WebSockets open, so the Octane setting is the only request limit there.
+On Linux, `max_execution_time` only counts time spent running PHP code. A request waiting on the database or an HTTP call can outlive it, so `request_terminate_timeout` is the wall-clock limit that actually ends a php-fpm request. php-fpm checks it every 15 seconds (a third of the value), so a stuck request ends between 45 and 60 seconds, always before nginx gives up, and the php-fpm log names it. The Octane engines use Octane's own `max_execution_time` instead; nginx's `proxy_read_timeout` in front of them is 3600 to keep WebSockets open, so the Octane setting is the only request limit there.
 
 To allow longer requests, raise these together, then raise the shutdown values below so a deploy still waits for them.
 
