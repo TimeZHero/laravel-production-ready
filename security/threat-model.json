@@ -653,7 +653,7 @@
                   "status": "Mitigated",
                   "severity": "Medium",
                   "type": "Information disclosure",
-                  "description": "Uploads in storage/app, test data, the threat model and deploy files were copied into the production image.",
+                  "description": "Uploads in storage/app, test data, the threat model, deploy files, private keys in storage/, a local SQLite database and agent settings were copied into the production image.",
                   "mitigation": ".dockerignore excludes them. Checked by C8 of the verify skill.",
                   "modelType": "STRIDE",
                   "new": false,

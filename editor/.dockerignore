@@ -11,8 +11,11 @@ vendor
 .env
 .env.*
 auth.json
+storage/*.key
 
-# IDE
+# IDEs and agents
+.claude
+.codex
 .cursor
 .fleet
 .idea
@@ -20,6 +23,8 @@ auth.json
 .vscode
 .zed
 .phpactor.json
+_ide_helper*.php
+.mcp.json
 .editorconfig
 .agents
 .ai
@@ -42,9 +47,12 @@ phpunit.xml
 .phpunit.result.cache
 
 # Build artifacts
+bootstrap/ssr
 public/build
+public/fonts-manifest.dev.json
 public/hot
 public/storage
+database/*.sqlite*
 storage/app/*
 storage/logs/*
 storage/pail
@@ -63,14 +71,15 @@ rack.json
 security
 
 # OS
-.DS_Store
-Thumbs.db
+**/.DS_Store
+**/Thumbs.db
 
 # Dev-only
 sail
 openapi.yaml
 # A downloaded RoadRunner binary: Octane would run it instead of the image's
 rr
+frankenphp
 
 # Misc
 *.log
