@@ -3,6 +3,7 @@
 1. Install [Laravel Sail](https://laravel.com/docs/sail), which creates `compose.yaml`.
 2. Copy `Dockerfile` (or `Dockerfile.frankenphp`), `confs/` and `scripts/` into your project root.
 3. Copy `.dockerignore`, `.gitignore` and `.gitattributes` from `editor/` into your project root.
+   - If your `.gitignore` lists `/resources/js/actions`, `/resources/js/routes` and `/resources/js/wayfinder` (Laravel's Inertia starter kits), keep those lines.
 4. Merge this repo's `compose.yaml` into yours:
    - From Sail's `laravel.test`, remove `build.context`, `image`, `ports` and the `/var/www/html` volume.
    - Keep its other settings and your other services.

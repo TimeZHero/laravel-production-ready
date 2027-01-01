@@ -464,7 +464,30 @@ These checks verify sensitive files are not accessible.
 | C7 | 50 MB upload reaches Laravel | all 4 production containers | `dd if=/dev/zero of=/tmp/lpr-50m bs=1048576 count=50; curl -s -o /dev/null -w '%{http_code}' -F file=@/tmp/lpr-50m http://127.0.0.1:PORT/up` | `405`, not `413` |
 | C8 | Local files stay out of the image | all 4 production images | `docker run --rm --entrypoint sh IMAGE -c 'ls -d security rack.json compose.yaml storage/app/*.local storage/framework/testing/* .claude .codex .mcp.json _ide_helper.php public/.DS_Store public/fonts-manifest.dev.json storage/*.key database/*.sqlite 2>/dev/null'` | Empty output |
 | C9 | `convox deploy` still gets its files | this repo | `grep -nE '^/?(Dockerfile\|convox)' editor/.dockerignore` | No output: Convox leaves out of the upload whatever this file excludes |
+| C10 | `.gitignore` keeps what a deploy from a clean checkout needs | this repo | C10 script below, first command | No output |
+| C11 | `.gitignore` covers local and secret files | this repo | C10 script below, second command | No output |
 | C3 | Direct PHP access denied | fpm containers only (2 containers) | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/some-random-file.php` | `404` |
+
+C10 and C11:
+
+```bash
+GITCHECK=$(mktemp -d) && git init -q "$GITCHECK" && cp editor/.gitignore "$GITCHECK/"
+
+git -C "$GITCHECK" check-ignore .env.example .env.encrypted .env.production.encrypted .rr.yaml \
+    Dockerfile convox.yml compose.yaml rack.json composer.lock package-lock.json .npmrc \
+    bootstrap/app.php bootstrap/cache/.gitignore storage/logs/.gitignore storage/app/.gitignore \
+    public/css/filament/app.css public/vendor/horizon/app.js resources/js/routes/index.ts \
+    AGENTS.md .agents/skills/x .ai/x boost.json .cursor/rules/x.mdc
+
+for FILE in .env .env.backup .env.production .env.testing auth.json storage/oauth-private.key \
+    vendor/x node_modules/x public/build/x public/hot public/storage public/fonts-manifest.dev.json \
+    public/frankenphp-worker.php bootstrap/ssr/x storage/pail/x storage/logs/laravel.log \
+    npm-debug.log yarn-error.log .phpunit.cache/x .phpunit.result.cache clover.xml \
+    .idea/x .vscode/x .zed/x .nova/x .fleet/x .codex/x .cursor/x .phpactor.json _ide_helper.php \
+    _ide_helper_models.php .DS_Store public/.DS_Store Thumbs.db rr frankenphp; do
+    git -C "$GITCHECK" check-ignore -q "$FILE" || echo "not ignored: $FILE"
+done
+```
 
 ---
 

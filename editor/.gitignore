@@ -1,9 +1,13 @@
+# Never ignore a file the image build needs and cannot recreate: CI deploys from a clean checkout
+
 # Dependencies
 /node_modules
 /vendor
 
 # Build artifacts
+/bootstrap/ssr
 /public/build
+/public/fonts-manifest.dev.json
 /public/hot
 /public/storage
 
@@ -11,23 +15,24 @@
 .env
 .env.*
 !.env.example
+!.env.encrypted
 !.env.*.encrypted
 
 # Secrets
 /auth.json
 /storage/*.key
 
-# Laravel
+# Logs
+*.log
 /storage/pail
-/storage/logs/*
-!/storage/logs/.gitkeep
 
 # Testing
 /.phpunit.cache
 .phpunit.result.cache
-clover.xml
+/clover.xml
 
-# IDEs
+# IDEs and agents
+/.codex
 /.cursor/*
 !/.cursor/rules
 /.fleet
@@ -36,19 +41,15 @@ clover.xml
 /.vscode
 /.zed
 .phpactor.json
+/_ide_helper*.php
+
+# Octane
+/frankenphp
+/public/frankenphp-worker.php
+/rr
+# Listed so that octane:install does not ignore it: the image needs yours, if you have one
+!/.rr.yaml
 
 # OS
 .DS_Store
 Thumbs.db
-
-# RoadRunner
-/rr
-
-# Legacy
-Homestead.json
-Homestead.yaml
-
-# Logs
-*.log
-npm-debug.log
-yarn-error.log
