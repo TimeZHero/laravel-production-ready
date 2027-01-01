@@ -14,7 +14,7 @@ The guide lives in the **[wiki](https://github.com/TimeZHero/laravel-production-
 
 - [Usage](wiki/Usage.md): what to copy into your project
 - [Laravel best practices](wiki/Application-Safeguards.md): safeguards, dependency cooldowns, startup and migrations, scheduler, timeouts, sizing, hardening. They apply on any platform
-- [Local development](wiki/Local-Development.md): Sail, `php artisan dev`, `https://<project>.localhost` domains, tooling
+- [Local development](wiki/Local-Development.md): Sail, `php artisan dev`, `https://<project>.localhost` domains, tooling, test defaults
 - [Engines](wiki/Engines.md): PHP-FPM, RoadRunner, Swoole or FrankenPHP
 - [Deploying on Convox](wiki/Deploying-on-Convox.md): rack and app settings, SQS queue, deploy failure detection
 

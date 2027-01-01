@@ -28,6 +28,7 @@ Copy what you need into your project: most pages explain *why* a setting is the 
 1. [Local Development](Local-Development.md)
 2. [Local Domains](Local-Domains.md)
 3. [Tooling](Tooling.md)
+4. [Testing](Testing.md)
 
 ### Engines
 

@@ -753,6 +753,154 @@ Clean up after the last engine: `docker rm -f lpr-test-v-db && docker network rm
 
 ---
 
+### X. Test Defaults — Pest Stubs
+
+Checks `stubs/tests/` from `wiki/Testing.md` in a development image, with the
+stock `phpunit.xml` and `APP_ENV=local` in `.env` only, as `compose.yaml` leaves it.
+Needs Laravel 13.50+. Work on a copy, so the running containers keep their app:
+
+```bash
+REPO=/path/to/laravel-production-ready
+cp -R "$TMPDIR" "$TMPDIR-x"
+docker run --rm -v "$TMPDIR-x:/app" -w /app composer:latest sh -c \
+    "composer remove --dev phpunit/phpunit --ignore-platform-reqs --no-interaction; \
+     composer require --dev -W --ignore-platform-reqs pestphp/pest pestphp/pest-plugin-laravel --no-interaction"
+cp -R "$REPO/stubs/tests/" "$TMPDIR-x/tests/"
+rm -f "$TMPDIR-x/tests/Feature/ExampleTest.php" "$TMPDIR-x/tests/Unit/ExampleTest.php"
+cat > "$TMPDIR-x/routes/web.php" <<'PHP'
+<?php
+
+Illuminate\Support\Facades\Route::get('/tia', [App\Http\Controllers\TiaController::class, 'show']);
+PHP
+cat > "$TMPDIR-x/app/Http/Controllers/TiaController.php" <<'PHP'
+<?php
+
+namespace App\Http\Controllers;
+
+class TiaController
+{
+    public function show(): string
+    {
+        return 'tia';
+    }
+}
+PHP
+for number in 1 2; do
+    echo "<?php test('tia route $number', fn () => \$this->get('/tia')->assertOk());" > "$TMPDIR-x/tests/Feature/Tia${number}Test.php"
+done
+cat > "$TMPDIR-x/tests/Feature/DefaultsTest.php" <<'PHP'
+<?php
+
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Sleep;
+use Illuminate\Support\Timebox;
+
+test('environment is testing', function () {
+    Route::post('/check', fn () => 'ok')->middleware('web');
+
+    expect(app()->environment())->toBe('testing');
+    $this->post('/check')->assertOk();
+});
+test('stray request throws', function () {
+    Http::get('https://example.com');
+})->throws(RuntimeException::class);
+test('stray process throws', function () {
+    Process::run('ls');
+})->throws(RuntimeException::class);
+test('unmatched process throws', function () {
+    Process::fake(['ls*' => 'ok']);
+    Process::run('pwd');
+})->throws(RuntimeException::class);
+test('stray sleep throws', function () {
+    Sleep::for(1)->second();
+})->throws(RuntimeException::class, 'without faking');
+test('retry delay throws', function () {
+    Http::fake(['*' => Http::response(status: 500)]);
+    Http::retry(3, 200)->get('https://example.com');
+})->throws(RuntimeException::class, '200ms');
+test('dns rules do no lookup', function () {
+    expect(Validator::make(['email' => 'user@example.com'], ['email' => 'email:dns'])->passes())->toBeTrue();
+});
+test('auth padding does not sleep', function () {
+    expect((new Timebox)->call(fn () => 'done', config('auth.timebox_duration')))->toBe('done');
+});
+test('config and routes do not leak', function (int $round) {
+    expect(config('check.leak'))->toBeNull()
+        ->and(app()->configurationIsCached())->toBeTrue();
+
+    config(['check.leak' => $round]);
+    Route::get("/late-$round", fn () => 'late');
+
+    $this->get("/late-$round")->assertOk();
+    $this->get('/late-'.($round - 1))->assertNotFound();
+})->with([1, 2, 3]);
+PHP
+git -C "$TMPDIR-x" init -q -b main
+git -C "$TMPDIR-x" add -A
+git -C "$TMPDIR-x" -c user.name=test -c user.email=test@example.com commit -qm base
+x_pest() {
+    docker run --rm --network "${NETWORK:-none}" --entrypoint php -e HOME=/tmp \
+        -v "$TMPDIR-x:/app" -w /app "${IMAGE:-lpr-test:fpm-development}" vendor/bin/pest --colors=never "$@"
+}
+```
+
+| # | Check | Command | Expected |
+|---|-------|---------|----------|
+| X1 | `APP_ENV` not injected | `grep -nE '^ +APP_ENV:' "$REPO/compose.yaml"` | No output |
+| X2 | Defaults hold | `x_pest` | Everything passes, `ArchTest` included |
+| X3 | Same in parallel | `x_pest --no-tia --parallel --processes=2` | Everything passes, nothing `replayed` |
+| X4 | Native sleep is refused | `echo '<?php namespace App; class NativeSleep { public function run(): void { sleep(1); } }' > "$TMPDIR-x/app/NativeSleep.php"; x_pest tests/Unit/ArchTest.php` | Fails, naming `App\NativeSleep` |
+
+Then Test Impact Analysis, in this order (`x_pest` starts a new container each
+time, so X5 also proves the data is kept in the project):
+
+| # | Check | Command | Expected |
+|---|-------|---------|----------|
+| X5 | Nothing changed, nothing runs | `rm "$TMPDIR-x/app/NativeSleep.php"; x_pest; x_pest` | Second run: every test `replayed` |
+| X6 | A route change reruns every test that uses it | `sed -i.bak "s#'/tia'#'/moved'#" "$TMPDIR-x/routes/web.php"; x_pest` | `2 failed`. `1 failed` or a pass means TIA linked the route files to one test only |
+| X7 | CI runs everything | `x_pest --ci` | `2 failed`, and no `replayed` |
+| X8 | Worktree: off, not broken | `mv "$TMPDIR-x/.git" "$TMPDIR-x-git"; echo 'gitdir: /nowhere' > "$TMPDIR-x/.git"; x_pest` | `2 failed`, and no `Tia mode` error |
+
+Last, the database connection is kept between tests, on a real server because the
+images have no SQLite driver:
+
+```bash
+cat > "$TMPDIR-x/tests/Feature/ConnectionTest.php" <<'PHP'
+<?php
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+
+uses(RefreshDatabase::class);
+
+test('connection is reused and rolled back', function (int $round) {
+    static $firstConnection;
+    $firstConnection ??= spl_object_id(DB::connection()->getPdo());
+
+    expect(User::count())->toBe(0)
+        ->and(spl_object_id(DB::connection()->getPdo()))->toBe($firstConnection);
+    User::factory()->create();
+})->with([1, 2, 3]);
+PHP
+perl -pi -e 's/(DB_CONNECTION" value=)"sqlite"/$1"mariadb"/; s/":memory:"/"testing"/' "$TMPDIR-x/phpunit.xml"
+printf 'DB_HOST=127.0.0.1\nDB_USERNAME=root\nDB_PASSWORD=secret\n' >> "$TMPDIR-x/.env"
+docker run -d --name lpr-test-x-db -e MARIADB_DATABASE=testing -e MARIADB_ROOT_PASSWORD=secret mariadb:11
+until docker exec lpr-test-x-db mariadb -h 127.0.0.1 -psecret -e 'select 1' testing >/dev/null 2>&1; do sleep 1; done
+```
+
+| # | Check | Command | Expected |
+|---|-------|---------|----------|
+| X9 | Connection reused, data rolled back | `NETWORK=container:lpr-test-x-db x_pest tests/Feature/ConnectionTest.php` | `3 passed` |
+| X10 | Same in parallel | Same with `--parallel --processes=2` | `3 passed` |
+
+Then `docker rm -f lpr-test-x-db`.
+
+---
+
 ### R. Startup — Scheduler Command
 
 The app prints `php artisan about` at boot. The scheduler's `convox.yml`
@@ -980,7 +1128,7 @@ for tag in lpr-test:fpm-production lpr-test:fpm-development \
 done
 
 # Delete the temp directory
-rm -rf "$TMPDIR"
+rm -rf "$TMPDIR" "$TMPDIR-x"
 ```
 
 ---

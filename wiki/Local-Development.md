@@ -33,7 +33,7 @@ alias sail='bash $([ -f sail ] && echo sail || echo vendor/bin/sail)'
 
 The dev command is [`php artisan dev`](https://laravel.com/docs/artisan#the-dev-command), automatically running queue, scheduler, Vite dev server and Pail log tailing.
 
-Use Laravel **13.36 or newer**. `php artisan dev` itself runs from 13.16, and 13.25 selects inline output when the process has no TTY. 13.36 is the floor for this guide: [Application Safeguards](Application-Safeguards.md) sets `Worker::$flushStickyConnections`, which does not exist before that release.
+Use Laravel **13.50 or newer**. `php artisan dev` itself runs from 13.16, and 13.25 selects inline output when the process has no TTY. [Application Safeguards](Application-Safeguards.md) needs 13.36 and the [Testing](Testing.md) defaults need 13.50, so 13.50 is the floor for this guide.
 
 Create a `DevServiceProvider`, register it in `bootstrap/providers.php`, and register whatever your project needs in `boot()` (`reverb:start`, `horizon:listen`, `stripe listen ...`)
 
