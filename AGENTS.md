@@ -17,6 +17,10 @@ This is **not** a runnable application. It is a collection of Dockerfiles, confi
 
 Each engine supports two build targets: `production` and `development`.
 
+## Example Data
+
+This repository is public. Use made-up names and values only (`myapp`, `example.com`, `<rack>`), in files, tests and commit messages. Never write in it anything from a real environment: rack names, versions or settings, client or project names, domains, account IDs, incidents that identify a project.
+
 ## Key Decisions
 
 - **Alpine Linux 3.24** for nginx-based images (fpm, roadrunner, swoole). FrankenPHP uses Debian because musl libc is slower with PHP ZTS mode.
