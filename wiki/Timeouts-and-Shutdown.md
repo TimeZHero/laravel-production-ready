@@ -46,7 +46,6 @@ The rule: request limit < `stopwaitsecs`, and `preStop` + `stopwaitsecs` < `term
 | `termination.grace` | `queue` service in `convox.yml`                      | 70    |
 | `retry_after`       | `config/queue.php` (Laravel default)                 | 90    |
 | `--max-time`        | `queue` command in `convox.yml`                      | 86400 |
-| `--max-jobs`        | `queue` command in `convox.yml`                      | 1000  |
 
 On SIGTERM, `queue:work` finishes the job it is running and then exits. These are Laravel's own defaults (`--timeout` 60, `retry_after` 90), so only the grace period needs setting.
 
@@ -56,9 +55,13 @@ On SIGTERM, `queue:work` finishes the job it is running and then exits. These ar
 
 Like the app, the grace period is a ceiling: an idle worker exits immediately, and a deploy waits at most for the job in progress, 60 seconds in the worst case.
 
-`--max-time=86400` and `--max-jobs=1000` recycle the process. Neither one interrupts the job already running. After that job finishes, or after an idle sleep, the worker checks the clock and the job count. Past either limit it returns exit code 0. `start-container.sh` `exec`s the command, so that process is PID 1: the container stops, and Convox starts a new one, which runs `optimize` again and then `queue:work`. Jobs waiting in the broker stay there.
+`--max-time=86400` recycles the process without interrupting a running job. After that job finishes, or after an idle sleep, the worker checks the clock. Past the limit it returns exit code 0. `start-container.sh` `exec`s the command, so that process is PID 1: the container stops, and Convox starts a new one, which runs `optimize` again and then `queue:work`. Jobs waiting in the broker stay there.
 
-That restart is the useful part. `queue:work` keeps the framework loaded for the life of the process, and PHP does not reliably hand memory back to the OS. `--max-jobs` covers a busy worker. `--max-time` covers a quiet one that would otherwise live until the next deploy. A day is long enough that the boot gap is rare. Replicas from the same deploy share a start time, so they reach the limit together; the sample runs one, so that is a single gap of one container boot.
+That restart is the useful part. `queue:work` keeps the framework loaded for the life of the process, and PHP does not reliably hand memory back to the OS. `--memory` covers a worker that grows, `--max-time` one that would otherwise live until the next deploy. A day is long enough that the boot gap is rare. Replicas from the same deploy share a start time, so they reach the limit together; the sample runs one, so that is a single gap of one container boot.
+
+**No `--max-jobs`.** Kubernetes waits before restarting a container that ran for less than 10 minutes, even one that exited cleanly: 10 seconds, then 20, up to 5 minutes. A busy worker reaches 1,000 quick jobs in less than that, so it would spend most of its time waiting to restart while jobs pile up.
+
+**Retries.** `--tries=3` retries a failed job at once, so a short outage of an API can use up all three. Set a delay where it matters, in the job: `#[Backoff([5, 30])]` (`Illuminate\Queue\Attributes\Backoff`), the `$backoff` property or a `backoff()` method. To give every job a default, add `--backoff=5,30` to the command: a job's own value always wins over it.
 
 **Memory** is sized in [Sizing → Queue Workers](Sizing.md#queue-workers).
 

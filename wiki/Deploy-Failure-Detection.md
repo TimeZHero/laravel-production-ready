@@ -32,7 +32,7 @@ What this requires of the app:
 Caveats:
 
 - The progress deadline also counts time a pod waits for a node. A deploy that needs the cluster to add a node (the new pods start beside the old ones, `deployment.maximum: 200`) usually gets one in one to three minutes, plus the image pull. Five minutes leaves room for that; a rack that is slower to scale needs a higher value.
-- `queue:work` exits, and so restarts, on `--max-jobs` and `--max-time`. Two such recycles in one pod before the rollout ends would read as a crash; at 1,000 jobs per recycle that takes a very busy queue.
+- `queue:work` exits, and so restarts, when it goes over `--memory`. Two such restarts in one pod before the rollout ends would read as a crash.
 - On a rack without these parameters the checks are off: set the `deployment` keys above in `convox.yml` instead.
 
 ---

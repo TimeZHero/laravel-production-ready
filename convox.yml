@@ -104,7 +104,7 @@ services:
       memory: 1024
 
   queue:
-    command: php artisan queue:work --tries=3 --timeout=60 --max-time=86400 --max-jobs=1000 --memory=128
+    command: php artisan queue:work --tries=3 --timeout=60 --max-time=86400 --memory=128
     internal: true
     environment:
       - RUN_MIGRATIONS=wait
