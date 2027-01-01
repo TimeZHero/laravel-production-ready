@@ -350,6 +350,32 @@
                   "new": false,
                   "number": 26,
                   "score": ""
+                },
+                {
+                  "id": "f02d587c-1284-412a-b619-52c721489514",
+                  "title": "Weak or breached user passwords",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Spoofing",
+                  "description": "Short or already leaked passwords allow credential stuffing and guessing.",
+                  "mitigation": "Password::defaults() in production: 15 to 64 characters, checked against Have I Been Pwned (k-anonymity; accepts the password if the API is down), per the OWASP Authentication Cheat Sheet (wiki/Application-Safeguards.md).",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 31,
+                  "score": ""
+                },
+                {
+                  "id": "303ae003-2dea-4595-b9ad-248687baacbf",
+                  "title": "Stolen session survives a password change",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Spoofing",
+                  "description": "Changing the password does not end other sessions by default.",
+                  "mitigation": "authenticateSessions() in bootstrap/app.php (wiki/Application-Safeguards.md).",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 33,
+                  "score": ""
                 }
               ],
               "hasOpenThreats": false,
@@ -632,6 +658,19 @@
                   "new": false,
                   "number": 16,
                   "score": ""
+                },
+                {
+                  "id": "32c6d583-d335-401e-ab98-eb400fc570d0",
+                  "title": "Destructive command run against production",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "type": "Denial of service",
+                  "description": "migrate:fresh, refresh, reset, rollback or db:wipe run by mistake in a production container drops data.",
+                  "mitigation": "DB::prohibitDestructiveCommands() in production (wiki/Application-Safeguards.md); ordinary migrations, including ones that drop columns or tables, still run.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 30,
+                  "score": ""
                 }
               ],
               "hasOpenThreats": false,
@@ -813,6 +852,19 @@
                   "modelType": "STRIDE",
                   "new": false,
                   "number": 21,
+                  "score": ""
+                },
+                {
+                  "id": "dbd67ddf-f234-492a-81cd-00617cae06d2",
+                  "title": "Personal data in database error messages",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Information disclosure",
+                  "description": "A failed query prints its bound values (emails, tokens) in the exception message, which reaches logs and error tracking.",
+                  "mitigation": "mask_bindings_in_exception_messages on every connection when APP_DEBUG is off (wiki/Application-Safeguards.md). Values the database itself prints, such as MySQL's Duplicate entry, are not masked.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 32,
                   "score": ""
                 }
               ],
