@@ -187,7 +187,7 @@ Route::prefix('check')->group(function () {
         return 'mail-ok';
     });
     Route::get('/header', fn () => response('ok')->header('Link', str_repeat('a', 20000)));
-    Route::get('/ip', fn () => request()->ip());
+    Route::get('/ip', fn () => request()->ip().' '.request()->header('X-Forwarded-For'));
     Route::get('/queue', function () {
         App\Jobs\CheckJob::dispatch();
 
@@ -196,7 +196,7 @@ Route::prefix('check')->group(function () {
 });
 ```
 
-For C6, C7 and C8: add `$middleware->trustProxies(at: '*');` to `withMiddleware` in
+For C6, C7 and C8: add `$middleware->trustProxies(at: 'private_ranges');` to `withMiddleware` in
 `$TMPDIR/bootstrap/app.php`; add `'swoole' => ['options' => ['package_max_length' => 60 * 1024 * 1024]],`
 to `$TMPDIR/config/octane.php` (publish it with `octane:install`); and plant local files with
 `mkdir -p security storage/framework/testing/tia && touch security/x rack.json compose.yaml storage/app/upload.local storage/framework/testing/tia/x`.
@@ -460,7 +460,7 @@ These checks verify sensitive files are not accessible.
 | C2 | .git blocked | nginx-based only (6 containers) | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/.git/config` | `403` |
 | C4 | PHP source not served | nginx-based production (3 containers) | `docker exec -u 0 CONTAINER sh -c 'echo "<?php // leaked" > public/leak.php'; curl -s -w '%{http_code}' http://127.0.0.1:PORT/leak.php; docker exec -u 0 CONTAINER rm public/leak.php` | No `leaked`; `403` on octane engines, `404` on fpm |
 | C5 | Large response headers pass | all 4 production containers | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/check/header` | `200` |
-| C6 | Client IP survives the inner proxy | all 4 production containers | `curl -s -H 'X-Forwarded-For: 203.0.113.9' http://127.0.0.1:PORT/check/ip` | `203.0.113.9` |
+| C6 | Client IP survives the inner proxy | all 4 production containers | `curl -s -H 'X-Forwarded-For: 203.0.113.9' http://127.0.0.1:PORT/check/ip` | `203.0.113.9 203.0.113.9` (IP, then the raw header: unchanged) |
 | C7 | 50 MB upload reaches Laravel | all 4 production containers | `dd if=/dev/zero of=/tmp/lpr-50m bs=1048576 count=50; curl -s -o /dev/null -w '%{http_code}' -F file=@/tmp/lpr-50m http://127.0.0.1:PORT/up` | `405`, not `413` |
 | C8 | Local files stay out of the image | all 4 production images | `docker run --rm --entrypoint sh IMAGE -c 'ls -d security rack.json compose.yaml storage/app/*.local storage/framework/testing/* 2>/dev/null'` | Empty output |
 | C9 | `convox deploy` still gets its files | this repo | `grep -nE '^/?(Dockerfile\|convox)' editor/.dockerignore` | No output: Convox leaves out of the upload whatever this file excludes |

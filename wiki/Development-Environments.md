@@ -54,15 +54,9 @@ services:
 
 To keep the app awake in office hours too, and asleep on demand only outside them, add the same `custom` block to `app`, next to `http`. Nobody waits for a start during the day, but it saves less.
 
-## 3. Trust Private Proxies
+## 3. Check the Trusted Proxies
 
-The add-on is one more proxy in front of the app, and it adds the router's address to `X-Forwarded-For`. With `trustProxies(at: '*')` Laravel would take the router for the visitor. In `bootstrap/app.php`:
-
-```php
-$middleware->trustProxies(at: 'private_ranges');
-```
-
-It is safe in every environment: see [Trusted Proxies](Trusted-Proxies.md#trusting-private-ranges).
+The add-on is one more proxy in front of the app, and it adds the router's address to `X-Forwarded-For`. Laravel skips it with the `'private_ranges'` setting from [Trusted Proxies](Trusted-Proxies.md); `'*'` would take the router for the visitor.
 
 ## 4. Deploy and Wake It
 
