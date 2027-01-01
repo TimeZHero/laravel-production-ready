@@ -141,6 +141,12 @@ Route::get('/slow', function () {
 });
 ```
 
+Append the route that reports OPcache preloading (check K9):
+
+```php
+Route::get('/preloaded', fn () => count(opcache_get_status()['preload_statistics']['classes'] ?? []));
+```
+
 Append the feature routes used by the hardened-runtime checks (section T). Each
 one writes where a real app writes:
 
@@ -561,6 +567,8 @@ Verify using `ps aux` inside the container.
 | K6 | No dev multiplexer | fpm-production, roadrunner-production, swoole-production | Same ps output | Does **not** contain `artisan dev` |
 | K7 | Engine under supervisord | fpm-production | `docker exec CONTAINER ls /etc/supervisor.d/` | Contains `php-fpm.conf` |
 | K8 | Engine under supervisord | roadrunner-production, swoole-production | `docker exec CONTAINER ls /etc/supervisor.d/` | Contains `octane.conf` |
+| K9 | FPM preloads the framework | fpm-production | `curl -s http://127.0.0.1:PORT/preloaded` | A number above `100`. `Can't preload unlinked class` warnings in the log are harmless |
+| K10 | No preloading elsewhere | the other 7 containers | `docker exec CONTAINER ls bootstrap/cache/preload.php` | `No such file` |
 
 ---
 

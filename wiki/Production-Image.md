@@ -41,7 +41,7 @@ kill -USR2 $(pgrep -o php-fpm)
 
 This kills all FPM workers and respawns them with a clean OPcache state.
 
-- [Laragear Preload](https://github.com/Laragear/Preload) did not seem worth the complexity in a Kubernetes environment.
+- **OPcache preloading** — on for PHP-FPM, through Laravel's own command. See [Container Startup](Container-Startup.md#opcache-preloading-php-fpm-only).
 
 ---
 
