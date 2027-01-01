@@ -229,7 +229,7 @@ Write to `$TMPDIR/.env`:
 
 ```
 APP_NAME=LaravelTest
-APP_ENV=testing
+APP_ENV=local
 APP_KEY=base64:dGVzdGtleWZvcnRlc3RpbmcxMjM0NTY3ODkwYWJjZGU=
 APP_DEBUG=true
 DB_CONNECTION=null
@@ -238,6 +238,8 @@ SESSION_DRIVER=file
 CACHE_STORE=array
 QUEUE_CONNECTION=sync
 ```
+
+Only the development containers read it (bind mount): `.dockerignore` keeps it out of the production images.
 
 ### 8. Install npm dependencies
 
@@ -314,7 +316,7 @@ If any build fails, record it and continue building the rest.
 
 ### 11. Start all containers
 
-**Runtime environment variables** (used for every container):
+**Runtime environment variables** (used for every container, except `APP_ENV`: production only):
 
 ```
 APP_NAME=LaravelTest
@@ -353,7 +355,6 @@ docker run -d --name "lpr-test-ENGINE-development" \
     -p 8080 \
     -v "$TMPDIR:/app" \
     -e APP_NAME=LaravelTest \
-    -e APP_ENV=local \
     -e APP_KEY=base64:dGVzdGtleWZvcnRlc3RpbmcxMjM0NTY3ODkwYWJjZGU= \
     -e APP_DEBUG=true \
     -e DB_CONNECTION=null \
@@ -365,7 +366,7 @@ docker run -d --name "lpr-test-ENGINE-development" \
     "lpr-test:ENGINE-development"
 ```
 
-Note the differences for development: `APP_ENV=local`, `HOME=/tmp`, and the bind-mount volume.
+Note the differences for development: no `APP_ENV` (it comes from `.env`, as with `compose.yaml`), `HOME=/tmp`, and the bind-mount volume.
 
 ### 12. Wait for containers to become healthy
 
@@ -501,6 +502,13 @@ For **frankenphp-development** (1 container):
 |---|-------|-----------|---------|----------|
 | G3 | opcache timestamps enabled | frankenphp-development | `docker exec CONTAINER sh -c 'echo "<?php echo ini_get(\"opcache.validate_timestamps\");" > /tmp/_q.php && php /tmp/_q.php'` | Output is `1` or `On` |
 | G4 | xdebug installed | frankenphp-development | `docker exec CONTAINER sh -c 'echo "<?php foreach(get_loaded_extensions() as \$e) echo strtolower(\$e).PHP_EOL;" > /tmp/_q.php && php /tmp/_q.php'` | `xdebug` **is** in the output |
+
+For **all 4 development** containers, local setup without `APP_ENV` in the container:
+
+| # | Check | Applies to | Command | Expected |
+|---|-------|-----------|---------|----------|
+| G5 | Local setup ran | all 4 development containers | `docker exec CONTAINER sh -c 'test -L public/storage && test ! -e bootstrap/cache/config.php && echo ok'` | `ok` (storage linked, `optimize` skipped) |
+| G6 | Image decides, not `APP_ENV` | all 8 containers | `docker exec CONTAINER printenv DEV_SETUP` | `true` in development, non-zero exit code in production |
 
 ---
 

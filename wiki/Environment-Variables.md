@@ -13,7 +13,8 @@ Runtime settings, set per service in `convox.yml`:
 
 | Variable           | Default | Description                                                                                       |
 | ------------------ | ------- | ------------------------------------------------------------------------------------------------- |
-| `RUN_MIGRATIONS`   | `true`  | Run migrations at container start (see [Migrations](Migrations.md))                                 |
+| `RUN_MIGRATIONS`   | `true`  | `true`: run migrations at container start. `wait`: start only once another container has run them. `false`: neither (see [Migrations](Migrations.md)) |
+| `DEV_SETUP`        | unset   | Set to `true` by the development image only: installs missing dependencies at start and skips `optimize` |
 | `PHP_MEMORY_LIMIT` | `128M`  | PHP `memory_limit` (see [Sizing](Sizing.md))                                                        |
 
 Pass the build args at build time (adjust `ENGINE` to match your chosen engine):

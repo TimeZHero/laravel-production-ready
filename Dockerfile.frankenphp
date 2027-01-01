@@ -153,6 +153,9 @@ ENV PHP_BINARY=/usr/local/bin/php
 # Docker Desktop shows the bind mount as root-owned, which git refuses
 RUN git config --system --add safe.directory /app
 
+# Read by start-container.sh
+ENV DEV_SETUP=true
+
 USER ${WWWUSER}
 
 CMD ["php", "artisan", "dev"]

@@ -1,6 +1,6 @@
 What the entrypoint does before the server starts, and why it never clears caches.
 
-`scripts/start-container.sh` is the entrypoint for every image. It installs dependencies in local only, runs migrations when `RUN_MIGRATIONS=true`, warms the caches in production, then prints `php artisan about` (environment, cache state, drivers) before handing off to the image's `CMD`. The `scheduler` service also prints its task list, from its own command (see [Scheduler](Scheduler.md)). The Dockerfiles default `RUN_MIGRATIONS=true`, preserving ordinary Docker and Sail behavior. The Convox example makes the policy explicit: `app` enables it; `queue` and `scheduler` set it to `false`.
+`scripts/start-container.sh` is the entrypoint for every image. In the development image (`DEV_SETUP=true`) it installs missing dependencies and links `public/storage`. Everywhere it runs migrations when `RUN_MIGRATIONS=true`, in production it warms the caches, then it prints `php artisan about` (environment, cache state, drivers) before handing off to the image's `CMD`. The `scheduler` service also prints its task list, from its own command (see [Scheduler](Scheduler.md)). The Dockerfiles default `RUN_MIGRATIONS=true`, preserving ordinary Docker and Sail behavior. The Convox example makes the policy explicit: `app` enables it; `queue` and `scheduler` set it to `wait`, so they start once nothing is pending.
 
 ## Caches
 

@@ -5,7 +5,7 @@ set -eu
 mkdir -p storage/app/private storage/app/public storage/framework/cache/data \
     storage/framework/sessions storage/framework/testing storage/framework/views storage/logs
 
-if [ "${APP_ENV:-production}" = "local" ]; then
+if [ "${DEV_SETUP:-false}" = "true" ]; then
     if [ ! -f "vendor/autoload.php" ]; then
         composer install --no-interaction
     fi
@@ -42,7 +42,7 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
     esac
 fi
 
-if [ "${APP_ENV:-production}" = "production" ]; then
+if [ "${DEV_SETUP:-false}" != "true" ] && [ "${APP_ENV:-production}" = "production" ]; then
     php artisan optimize --quiet
     # Uncomment if you use Filament (https://filamentphp.com)
     # php artisan filament:optimize --quiet

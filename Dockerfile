@@ -192,6 +192,9 @@ COPY --link confs/supervisor.d/dev.conf /etc/supervisor.d/dev.conf
 # Docker Desktop shows the bind mount as root-owned, which git refuses
 RUN git config --system --add safe.directory /app
 
+# Read by start-container.sh
+ENV DEV_SETUP=true
+
 USER ${WWWUSER}
 
 FROM production
