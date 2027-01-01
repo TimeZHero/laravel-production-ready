@@ -376,6 +376,32 @@
                   "new": false,
                   "number": 33,
                   "score": ""
+                },
+                {
+                  "id": "167cfe78-88d2-464e-b949-cb5e1e184ef5",
+                  "title": "PHP source served as a static file",
+                  "status": "Mitigated",
+                  "severity": "High",
+                  "type": "Information disclosure",
+                  "description": "On RoadRunner and Swoole, a PHP file in public/ other than index.php was sent as source code.",
+                  "mitigation": "nginx answers 403 for any existing .php file; fpm answers 404. Checked by C4 of the verify skill.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 34,
+                  "score": ""
+                },
+                {
+                  "id": "4cc2a159-df37-4747-9c5a-1bc8db2c39fd",
+                  "title": "All clients share one IP behind Octane",
+                  "status": "Mitigated",
+                  "severity": "Medium",
+                  "type": "Denial of service",
+                  "description": "nginx appended the ingress to X-Forwarded-For, so Laravel saw the ingress as the client: one visitor could exhaust the per-IP rate limits of everyone, and audit logs named the wrong IP.",
+                  "mitigation": "nginx passes X-Forwarded-For through. Checked by C6 of the verify skill.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 35,
+                  "score": ""
                 }
               ],
               "hasOpenThreats": false,

@@ -186,6 +186,8 @@ Route::prefix('check')->group(function () {
 
         return 'mail-ok';
     });
+    Route::get('/header', fn () => response('ok')->header('Link', str_repeat('a', 20000)));
+    Route::get('/ip', fn () => request()->ip());
     Route::get('/queue', function () {
         App\Jobs\CheckJob::dispatch();
 
@@ -193,6 +195,11 @@ Route::prefix('check')->group(function () {
     });
 });
 ```
+
+For C6, C7 and C8: add `$middleware->trustProxies(at: '*');` to `withMiddleware` in
+`$TMPDIR/bootstrap/app.php`; add `'swoole' => ['options' => ['package_max_length' => 60 * 1024 * 1024]],`
+to `$TMPDIR/config/octane.php` (publish it with `octane:install`); and plant local files with
+`mkdir -p security storage/framework/testing/tia && touch security/x convox.yml compose.yaml storage/app/upload.local storage/framework/testing/tia/x`.
 
 Create `$TMPDIR/resources/views/check.blade.php` (compiled on first render):
 
@@ -451,6 +458,10 @@ These checks verify sensitive files are not accessible.
 |---|-------|-----------|---------|----------|
 | C1 | .env blocked | nginx-based only (6 containers) | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/.env` | `403` |
 | C2 | .git blocked | nginx-based only (6 containers) | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/.git/config` | `403` |
+| C4 | PHP source not served | nginx-based production (3 containers) | `docker exec -u 0 CONTAINER sh -c 'echo "<?php // leaked" > public/leak.php'; curl -s -w '%{http_code}' http://127.0.0.1:PORT/leak.php; docker exec -u 0 CONTAINER rm public/leak.php` | No `leaked`; `403` on octane engines, `404` on fpm |
+| C5 | Large response headers pass | all 4 production containers | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/check/header` | `200` |
+| C6 | Client IP survives the inner proxy | all 4 production containers | `curl -s -H 'X-Forwarded-For: 203.0.113.9' http://127.0.0.1:PORT/check/ip` | `203.0.113.9` |
+| C7 | 50 MB upload reaches Laravel | all 4 production containers | `dd if=/dev/zero of=/tmp/lpr-50m bs=1048576 count=50; curl -s -o /dev/null -w '%{http_code}' -F file=@/tmp/lpr-50m http://127.0.0.1:PORT/up` | `405`, not `413` |
 | C8 | Local files stay out of the image | all 4 production images | `docker run --rm --entrypoint sh IMAGE -c 'ls -d security convox.yml compose.yaml Dockerfile storage/app/*.local storage/framework/testing/* 2>/dev/null'` | Empty output |
 | C3 | Direct PHP access denied | fpm containers only (2 containers) | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/some-random-file.php` | `404` |
 
@@ -567,6 +578,7 @@ Verify using `ps aux` inside the container.
 | K6 | No dev multiplexer | fpm-production, roadrunner-production, swoole-production | Same ps output | Does **not** contain `artisan dev` |
 | K7 | Engine under supervisord | fpm-production | `docker exec CONTAINER ls /etc/supervisor.d/` | Contains `php-fpm.conf` |
 | K8 | Engine under supervisord | roadrunner-production, swoole-production | `docker exec CONTAINER ls /etc/supervisor.d/` | Contains `octane.conf` |
+| K12 | Two nginx workers | nginx-based production (3 containers) | `docker exec CONTAINER sh -c 'ps aux \| grep -c "[n]ginx: worker"'` | `2` |
 | K9 | FPM preloads the framework | fpm-production | `curl -s http://127.0.0.1:PORT/preloaded` | A number above `100`. `Can't preload unlinked class` warnings in the log are harmless |
 | K10 | No preloading elsewhere | the other 7 containers | `docker exec CONTAINER ls bootstrap/cache/preload.php` | `No such file` |
 

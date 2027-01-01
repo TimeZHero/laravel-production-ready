@@ -4,13 +4,16 @@ Values to review before the first deploy, and how the production image behaves a
 
 Before deploying, make sure to review these configuration values and adjust them for your project:
 
-**Upload & body size limits** — These three values work together and should be kept in sync. If a user uploads a file larger than any of these, the request will be rejected at that layer.
+**Upload & body size limits** — A file over `upload_max_filesize` gets Laravel's validation error. A request over the other two is cut off before Laravel sees it, so keep them equal and above it. 50 MB suits documents and photos; adjust it to your app. For large files such as video, upload straight to S3 with a presigned URL instead of raising it.
 
 | File                     | Setting                | Default | Notes                                                                                                                   |
 | ------------------------ | ---------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `confs/php.ini`          | `upload_max_filesize`  | `50M`   | Max size of a single uploaded file                                                                                      |
-| `confs/php.ini`          | `post_max_size`        | `60M`   | Max size of the entire POST body (should be slightly larger than`upload_max_filesize` to account for other form fields) |
-| `confs/nginx/nginx.conf` | `client_max_body_size` | `50m`   | Nginx will reject requests larger than this before PHP even sees them                                                   |
+| `confs/php.ini`          | `post_max_size`        | `60M`   | The whole request: the file plus the other form fields |
+| `confs/nginx/nginx.conf` | `client_max_body_size` | `60m`   | Same as `post_max_size`. Nginx answers 413 above it |
+| `config/octane.php` (Swoole only) | `swoole.options.package_max_length` | `10 * 1024 * 1024` | Octane's default is **10 MB** and wins over the others: set `'swoole' => ['options' => ['package_max_length' => 60 * 1024 * 1024]]` |
+
+**Response headers** — They must fit in 32 KB (`fastcgi_buffer_size` and `proxy_buffer_size` in `confs/nginx/nginx.conf`), or nginx answers 502 with `upstream sent too big header` in the log. Nginx's own default is 4 KB, which a few cookies or Vite's `Link` preload header can exceed.
 
 **Content-Security-Policy** — In `confs/nginx/security-headers.conf`, there is a commented-out `Content-Security-Policy` header. If your application uses iframes or is embedded by other domains, uncomment it and replace `*.allowed-domain.com` with your actual allowed origins:
 

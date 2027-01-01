@@ -9,6 +9,8 @@ Both the local Caddy proxy and Convox's load balancer terminate TLS and forward 
 })
 ```
 
+This works the same on every engine. RoadRunner and Swoole sit behind a second proxy, the nginx in their own container: it passes on the `X-Forwarded-For` it receives without adding itself, otherwise Laravel would take the ingress for the client and every visitor would share one IP, rate limits included.
+
 On Convox, the real client IP additionally requires PROXY protocol — otherwise `X-Forwarded-For` carries the load balancer's IP:
 
 ```bash
