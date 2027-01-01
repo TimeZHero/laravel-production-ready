@@ -53,12 +53,10 @@ storage/framework/sessions/*
 storage/framework/testing/*
 storage/framework/views/*
 
-# Docker and deploy
-Dockerfile*
+# Docker and deploy. Not Dockerfile* or convox*.yml: convox deploy applies this file to what it uploads
 .dockerignore
 compose*.yaml
 docker-compose*.yml
-convox.yml
 rack.json
 
 # Threat model

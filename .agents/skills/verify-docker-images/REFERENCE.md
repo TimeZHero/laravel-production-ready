@@ -199,7 +199,7 @@ Route::prefix('check')->group(function () {
 For C6, C7 and C8: add `$middleware->trustProxies(at: '*');` to `withMiddleware` in
 `$TMPDIR/bootstrap/app.php`; add `'swoole' => ['options' => ['package_max_length' => 60 * 1024 * 1024]],`
 to `$TMPDIR/config/octane.php` (publish it with `octane:install`); and plant local files with
-`mkdir -p security storage/framework/testing/tia && touch security/x convox.yml compose.yaml storage/app/upload.local storage/framework/testing/tia/x`.
+`mkdir -p security storage/framework/testing/tia && touch security/x rack.json compose.yaml storage/app/upload.local storage/framework/testing/tia/x`.
 
 Create `$TMPDIR/resources/views/check.blade.php` (compiled on first render):
 
@@ -462,7 +462,8 @@ These checks verify sensitive files are not accessible.
 | C5 | Large response headers pass | all 4 production containers | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/check/header` | `200` |
 | C6 | Client IP survives the inner proxy | all 4 production containers | `curl -s -H 'X-Forwarded-For: 203.0.113.9' http://127.0.0.1:PORT/check/ip` | `203.0.113.9` |
 | C7 | 50 MB upload reaches Laravel | all 4 production containers | `dd if=/dev/zero of=/tmp/lpr-50m bs=1048576 count=50; curl -s -o /dev/null -w '%{http_code}' -F file=@/tmp/lpr-50m http://127.0.0.1:PORT/up` | `405`, not `413` |
-| C8 | Local files stay out of the image | all 4 production images | `docker run --rm --entrypoint sh IMAGE -c 'ls -d security convox.yml compose.yaml Dockerfile storage/app/*.local storage/framework/testing/* 2>/dev/null'` | Empty output |
+| C8 | Local files stay out of the image | all 4 production images | `docker run --rm --entrypoint sh IMAGE -c 'ls -d security rack.json compose.yaml storage/app/*.local storage/framework/testing/* 2>/dev/null'` | Empty output |
+| C9 | `convox deploy` still gets its files | this repo | `grep -nE '^/?(Dockerfile\|convox)' editor/.dockerignore` | No output: Convox leaves out of the upload whatever this file excludes |
 | C3 | Direct PHP access denied | fpm containers only (2 containers) | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:PORT/some-random-file.php` | `404` |
 
 ---
