@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 # https://frankenphp.dev/docs/known-issues/#composer-scripts-referencing-php
-args=("$@")
-index=0
-for i in "$@"
-do
-    if [ "$i" == "-d" ]; then
-        unset 'args[$index]'
-        unset 'args[$index+1]'
-    fi
-    index=$((index+1))
+# php-cli does not accept -d. Only PHP's own are dropped, not the script's (composer -d <dir>)
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -d) shift; [ $# -eq 0 ] || shift ;;
+        -d?*) shift ;;
+        *) break ;;
+    esac
 done
 
-exec /usr/local/bin/frankenphp php-cli "${args[@]}"
+exec /usr/local/bin/frankenphp php-cli "$@"
