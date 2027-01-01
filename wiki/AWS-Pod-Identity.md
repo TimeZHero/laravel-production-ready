@@ -39,6 +39,27 @@ What to know:
 - **The rack parameter is not checked at deploy.** With `pod_identity_agent_enable=false`, Convox still creates the role and links it, the deploy succeeds, and S3 calls fail at runtime for lack of credentials.
 - **One role per service.** A service with no S3 access, such as a scheduler whose tasks don't touch files, gets no `accessControl` block.
 
+## Services Outside AWS
+
+Pod Identity works with AWS only. For a service elsewhere that accepts OIDC (Azure, Google Cloud, your own API), a container can get a short-lived token instead of a stored key (rack 3.26.3+, every provider):
+
+```yaml
+services:
+  app:
+    volumeOptions:
+      - serviceAccountToken:
+          id: warehouse
+          audience: warehouse.example.com
+          mountPath: /var/run/secrets/warehouse
+```
+
+- The token is in `/var/run/secrets/warehouse/token`. Kubernetes renews it, so read the file each time instead of caching its content.
+- The other service must trust the cluster's OIDC issuer and the subject `system:serviceaccount:<rack>-<app>:<service>`. DigitalOcean and local racks have no known public issuer.
+- In this repo's `convox.yml` the services share `volumeOptions` through an alias: a service with a token needs its own full list.
+- `convox run` gets the token only with `--use-service-volume`.
+
+For AWS itself keep Pod Identity: the SDK picks it up without any code.
+
 ---
 
 ← [Environment Scope](Environment-Scope.md) | [Home](Home.md) · Deploying on Convox | [Queue on SQS](Queue-on-SQS.md) →
