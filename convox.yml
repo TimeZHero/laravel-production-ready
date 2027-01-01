@@ -107,7 +107,7 @@ services:
     command: php artisan queue:work --tries=3 --timeout=60 --max-time=86400 --max-jobs=1000 --memory=128
     internal: true
     environment:
-      - RUN_MIGRATIONS=false
+      - RUN_MIGRATIONS=wait
       - PHP_MEMORY_LIMIT=256M
     resources: *resources
     securityContext: *securityContext
@@ -130,7 +130,7 @@ services:
     command: sh -c "php artisan schedule:list && exec php artisan schedule:work --whisper"
     internal: true
     environment:
-      - RUN_MIGRATIONS=false
+      - RUN_MIGRATIONS=wait
     resources: *resources
     securityContext: *securityContext
     volumeOptions: *volumeOptions

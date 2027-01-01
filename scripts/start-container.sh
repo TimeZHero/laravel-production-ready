@@ -40,6 +40,11 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
             php artisan migrate --force -v
             ;;
     esac
+elif [ "${RUN_MIGRATIONS:-true}" = "wait" ]; then
+    # Another container migrates: don't run new code on the old schema
+    until php artisan migrate:status --pending=2; do
+        sleep 5
+    done
 fi
 
 if [ "${DEV_SETUP:-false}" != "true" ] && [ "${APP_ENV:-production}" = "production" ]; then

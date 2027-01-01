@@ -18,6 +18,10 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
             php artisan migrate --force -v
             ;;
     esac
+elif [ "${RUN_MIGRATIONS:-true}" = "wait" ]; then
+    until php artisan migrate:status --pending=2; do
+        sleep 5
+    done
 fi
 ```
 
@@ -26,6 +30,8 @@ fi
 - **Nothing pending (`0`)** — the container boots without running `migrate` and without touching the lock. This is every boot except the first ones of a release that brings migrations: autoscaling, node rotation, an evicted pod, a deploy with no new migrations.
 - **Pending (`2`)** — `migrate --isolated` runs, so concurrently booting containers don't migrate at the same time (details below).
 - **No `migrations` table (`1`)** — a plain, unlocked `migrate` bootstraps the schema (details below).
+
+Services that must not migrate set `RUN_MIGRATIONS=wait`: `queue` and `scheduler` check every 5 seconds and start only when nothing is pending, so new jobs never run on the old schema. Kubernetes stops the old worker as soon as the new one is up, waiting included, so jobs stay in the queue while the migration runs. If you migrate from CI and nowhere else, `wait` still works; if nothing ever migrates, the worker waits forever and its log lists what is pending.
 
 Both `migrate` calls run with `-v`. From Laravel 13.46 each migration gets a `RUNNING` line as it starts and a second line with its duration and `DONE` or `FAIL` when it ends. Without it the log shows a migration only once it has finished, so a migration that hangs until the startup probe kills it leaves no trace of which one it was. `-v` also prints the exception trace of a failed migration. On older releases it only adds that trace.
 
@@ -48,10 +54,10 @@ convox exec <app-pid> php artisan tinker --execute="Cache::lock('framework/comma
 
 The unlocked path exists for one narrow case: a brand-new database has no `migrations` table yet, so there is also nothing for `--isolated` to lock against — taking the lock itself fails, regardless of cache store. The entrypoint then runs a plain `migrate --force`, bootstrapping the schema (including the `cache`/`cache_locks` tables, if `CACHE_STORE=database`) in one unlocked pass. Every later boot finds the table and takes one of the other two paths. This keeps first boot zero-config for local dev and fresh deploys alike, with two caveats:
 
-- If the very first deploy starts with more than one replica, both can see the same missing table and race on the same bootstrap migration. Deploy the first release with a single replica.
+- If the very first deploy starts with more than one replica, both can see the same missing table and race. The one that fails to create the `migrations` table exits, restarts once about 10 seconds later and continues normally (verified). If creating your schema takes longer than that, deploy the first release with `count: 1`.
 - An exception (an unreachable database, for one) also exits `1`, so it takes the unlocked path too. Usually the `migrate` that follows fails the same way and stops the boot. Only a database that drops for the status check and is back for the `migrate`, while another container migrates under the lock, lets two migrations run at once. That window is accepted.
 
-Running migrations at container start keeps this repo dependency-free, but every booting app container checks for them, and a migration has to finish inside the startup probe's budget (about two minutes from container start). Run a longer one before the deploy with `convox run`, or raise the probe's `failureThreshold` for that release. For stricter control, run them once per release from CI (`convox build` → `convox run app --use-service-volume php artisan migrate --force` → `convox releases promote`) and set `RUN_MIGRATIONS=false` for every service.
+Running migrations at container start keeps this repo dependency-free, but every booting app container checks for them, and a migration has to finish inside the startup probe's budget (about two minutes from container start). Run a longer one before the deploy with `convox run`, or raise the probe's `failureThreshold` for that release. For stricter control, run them once per release from CI (`convox build` → `convox run app --use-service-volume php artisan migrate --force` → `convox releases promote`) and set `RUN_MIGRATIONS=wait` for every service.
 
 A normal deploy migrates while the previous release is still serving. That overlap is fine when the migration only adds something the old code ignores. When the migration rewrites data the old code is still reading or writing, take the application down first and bring it back once the new release is the one serving:
 

@@ -759,6 +759,8 @@ SLOW2="-v $TMPDIR/v/slow.php:/app/database/migrations/2099_01_01_000002_slow.php
 5. Run V4.
 6. Leave a stale lock, as a migrating container killed mid-run would: `$V_RUN --rm -e RUN_MIGRATIONS=false lpr-test:ENGINE-production php artisan tinker --execute="Cache::lock('framework/command-migrate', 3600)->get() or exit(1);"` (exit 0). Then run V5 and V6.
 
+For V9, remove the container with the others in step 4.
+
 | # | Check | Command | Expected |
 |---|-------|---------|----------|
 | V1 | Loser waits instead of exiting | 10s after step 3: `docker inspect -f '{{.State.Running}}' lpr-test-v-b` and `docker logs lpr-test-v-b 2>&1` | `true`; log contains `The [migrate] command is already running.` |
@@ -768,6 +770,7 @@ SLOW2="-v $TMPDIR/v/slow.php:/app/database/migrations/2099_01_01_000002_slow.php
 | V5 | Nothing pending skips the lock | `timeout 60 $V_RUN --rm lpr-test:ENGINE-production php artisan --version; echo $?` | Exit code `0`; output contains `No pending migrations` and `Laravel Framework`; does **not** contain `already running` |
 | V6 | Pending migration waits on the stale lock | `$V_RUN -d --name lpr-test-v-c $SLOW2 lpr-test:ENGINE-production`; after 15s `docker inspect -f '{{.State.Running}}' lpr-test-v-c` and its logs; then `docker rm -f lpr-test-v-c` | `true`; log contains `already running` and no `2099_01_01_000002_slow` line with `DONE` |
 | V7 | Running migration is logged before it ends | Step 2's wait | A `2099_01_01_000000_slow` line with `RUNNING` within 10s of start (the migration sleeps 20s) |
+| V9 | Workers wait for the migration | `$V_RUN -d --name lpr-test-v-w -e RUN_MIGRATIONS=wait $SLOW lpr-test:ENGINE-production php artisan queue:work` right after step 2; read `/proc/1/cmdline` during the migration and 10s after it | `start-container` first, `queue:work` after; its log never has a `RUNNING` line |
 | V8 | Bootstrap path is verbose too | Step 1's output | A `0001_01_01_000000_create_users_table` line with `RUNNING` |
 
 Clean up after the last engine: `docker rm -f lpr-test-v-db && docker network rm lpr-test-v`.
