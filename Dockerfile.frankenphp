@@ -52,6 +52,8 @@ ENV OCTANE_SERVER=frankenphp
 ENV OCTANE_OPTIONS=""
 ENV OCTANE_PORT=8080
 
+# The official image ships no php.ini, so PHP would show errors and not log them
+RUN cp ${PHP_INI_DIR}/php.ini-production ${PHP_INI_DIR}/php.ini
 COPY --link confs/php.ini ${PHP_INI_DIR}/conf.d/app.ini
 COPY --link --chmod=555 scripts/start-container.sh /usr/local/bin/start-container
 

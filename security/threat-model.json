@@ -228,7 +228,7 @@
                   "severity": "High",
                   "type": "Information disclosure",
                   "description": "Stack traces and env in error pages.",
-                  "mitigation": "convox.yml sets APP_DEBUG=false and APP_ENV=production.",
+                  "mitigation": "convox.yml sets APP_DEBUG=false and APP_ENV=production. Errors raised before Laravel boots are covered by php.ini-production in every image (display_errors off, log_errors on).",
                   "modelType": "STRIDE",
                   "new": false,
                   "number": 4,
